@@ -46,6 +46,10 @@ import { programFor, planFor, sessionsOf, workoutLog } from "../workout.js";
 import { historyList } from "./workouthistory.js";
 import { draftsInProgress } from "./workoutdraft.js";
 import { AT_MOST, AGGREGATE, METRIC, PERIOD, AUTOMATIC_SOURCES } from "../schema.js";
+import { categoryFor } from "../score.js";
+import { pendingGoal } from "../edits.js";
+import { habitSub, habitPills, lastEntryAt, lockedApps, coachLine } from "../habitlayer.js";
+import { layerHeader } from "./layer.js";
 import * as fmt from "./format.js";
 
 /** What one period is called, in full, for the row under the chart. */
@@ -98,8 +102,13 @@ function barTone(e) {
   return TONE[e.status] || "is-quiet";
 }
 
-export function openHabitDetail(host, { state, habit, me, today, onLog, onEdit, onGoals = null, onDone, onWorkout, onChooseProgram, onOpenWorkout = null }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openHabitDetail(host, {
+  state, habit, me, today, onLog, onEdit, onGoals = null, onDone, onWorkout, onChooseProgram, onOpenWorkout = null,
+  // The v2 layer: the same screen in the layered frame, plus a header line, timestamped pills and,
+  // for screen time, today's budget and the apps behind it from this phone. See habitlayer.js.
+  v2 = false, phoneToday = null, onOpenFocus = null, now = Date.now(),
+}) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
 
   const reduce = habit.direction === AT_MOST;
   const native = habit.period || PERIOD.DAY;
@@ -285,6 +294,9 @@ export function openHabitDetail(host, { state, habit, me, today, onLog, onEdit, 
           entries.map((e, i) => el("button.hd-bar"
             + "." + barTone(e)
             + (i === picked ? ".is-picked" : "")
+            // The period still running, whatever its verdict so far: v2 draws it in the habit's
+            // colour so today is the one bar that stands out.
+            + (e.open ? ".is-open" : "")
             // A clean day on a tally where zero is the perfect day gets a mark, not a stub: a
             // three-pixel sliver reads as "very little", and none is the whole achievement.
             + (!e.open && e.status === HIT && e.value === 0 && isSum && reduce ? ".is-clean" : ""), {
@@ -615,11 +627,9 @@ export function openHabitDetail(host, { state, habit, me, today, onLog, onEdit, 
    */
   function coachBubble() {
     if (!move) return null;
-    const text = move.flat
-      ? "About the same as the " + count(move.periods, label) + " before."
-      : (move.better ? "Better" : "Worse") + " than the " + count(move.periods, label) + " before — "
-        + unit(Math.round(move.before)) + " then, " + unit(Math.round(move.now)) + " now.";
-    return el("div.hd-coach" + (move.flat ? "" : move.better ? ".is-better" : ".is-worse"),
+    // Worded in habitlayer.js (tested): two averages that print the same never sit beside "better".
+    const text = coachLine(move, { metric: habit.metric, label });
+    return el("div.hd-coach" + (move.flat || text.startsWith("About") ? "" : move.better ? ".is-better" : ".is-worse"),
       el("span.hd-coach-icon", "💬"), el("span", text));
   }
 
@@ -647,7 +657,76 @@ export function openHabitDetail(host, { state, habit, me, today, onLog, onEdit, 
     return tiles.length ? el("div.hd-stats", tiles) : null;
   }
 
+  /**
+   * Screen time, today: the budget the habit is scored on, then the apps behind it from this phone,
+   * then how often a pause was walked away from. Only for the screen-minutes habit, and the apps only
+   * where the shell sent them (7.7.2 or later). Names are drawn here and never written anywhere.
+   */
+  function lockedSection() {
+    if (habit.metric !== METRIC.SCREEN_MINUTES) return null;
+    const todayEntry = current.length ? current[current.length - 1] : null;
+    const la = lockedApps({ value: todayEntry ? todayEntry.value : null, target: liveTarget, phone: phoneToday, metric: habit.metric });
+    if (!la.budget && !la.apps.length && !la.walked) return null;
+    return el("div.v2-locked",
+      la.budget ? el("div.v2-figure", el("b", la.budget.figure), el("span", la.budget.of)) : null,
+      la.budget ? el("div.v2-budget" + (la.budget.over ? ".is-over" : ""), { role: "presentation" },
+        el("i", { style: "width:" + (la.budget.fill * 100).toFixed(1) + "%" })) : null,
+      la.budget ? el("div.v2-budget-cap", el("span", la.budget.state), el("b", la.budget.left)) : null,
+      la.apps.length ? el("div.v2-apps",
+        el("div.v2-sec-head", el("b", "On this phone today"), el("span", la.appsTotal)),
+        la.apps.map((a) => el("div.v2-app",
+          el("span.v2-app-name", a.name),
+          el("span.v2-app-bar", { role: "presentation" }, el("i", { style: "width:" + Math.max(3, a.fill * 100).toFixed(1) + "%" })),
+          el("b.v2-app-val", a.text))),
+        el("p.v2-note", la.appsNote)) : null,
+      la.walked ? el("div.v2-walked", el("span", "Walked away"), el("b", la.walked.figure), el("span", la.walked.of)) : null,
+    );
+  }
+
+  /** The v2 layer: one frame, the chart first, the record under it, then badges and the group. */
+  function v2Paint() {
+    const pending = pendingGoal(state, habit, me, today);
+    const sub = habitSub({ direction: habit.direction, period: native, metric: habit.metric, target: liveTarget, source: src, pending });
+    const pills = habitPills({ entries: base, summary: sum, automatic, label, lastAt: lastEntryAt(state, habit, me), now });
+    sheet.paint(
+      el("div.form.hd.hd-v2.c-" + (categoryFor(habit) || "none") + (reduce ? ".is-ceiling" : ""),
+        layerHeader({ title: habit.name || "Habit", sub, onClose: () => sheet.close(), grabber: false }),
+        lockedSection(),
+        chart(),
+        detail(),
+        el("div.v2-stats",
+          el("div.v2-stat", el("b", count(run.current, label)), el("span", "running")),
+          el("div.v2-stat", el("b", String(run.best)), el("span", "best run")),
+          el("div.v2-stat", el("b", sum.judged ? sum.hits + " of " + sum.judged : "—"), el("span", reduce ? "under the limit" : "met")),
+        ),
+        coachBubble(),
+        pills.length ? el("div.hd-pills", pills.map((p) => el("span.hd-pill", p))) : null,
+        statCallouts(),
+        worst
+          ? el("p.hd-flag",
+              el("span.hd-flag-k", WEEKDAY_FULL[worst.index] + "s are hardest"),
+              el("span", "met " + Math.round(worst.rate * 100) + "%, against " + Math.round(worst.restRate * 100) + "% on the rest"))
+          : null,
+        programSection(),
+        ladder(),
+        group(),
+        el("div.v2-actions",
+          habit.metric === METRIC.SCREEN_MINUTES && onOpenFocus
+            ? el("button.v2-quiet.is-block", { type: "button", onclick: () => { sheet.close(); onOpenFocus(); } }, "Adjust limits")
+            : null,
+          el("div.v2-actions-row",
+            onGoals ? el("button.v2-quiet", { type: "button", onclick: () => { sheet.close(); onGoals(habit.habitId); } }, "My goal") : null,
+            onLog ? el("button.v2-cta.is-block", { type: "button", onclick: () => { sheet.close(); onLog(habit); } },
+              automatic ? "Enter it manually" : "Log " + (habit.name || "it").toLowerCase()) : null,
+          ),
+          onEdit ? el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onEdit(habit.habitId); } }, "Edit the shared habit") : null,
+        ),
+      ),
+    );
+  }
+
   function paint() {
+    if (v2) return v2Paint();
     sheet.paint(
       // .hd carries this screen's panel colour. Every tile inside used to be painted --surface,
       // which is the sheet's OWN background, so none of them were visible at all.
@@ -713,7 +792,7 @@ export function openHabitDetail(host, { state, habit, me, today, onLog, onEdit, 
         group(),
 
         el("div.hd-actions",
-          onLog ? el("button.tap", { onclick: () => { sheet.close(); onLog(habit.habitId); } },
+          onLog ? el("button.tap", { onclick: () => { sheet.close(); onLog(habit); } },
             automatic ? "Enter it manually" : "Log " + (habit.name || "it").toLowerCase()) : null,
           // Your own relationship to the habit — goal, opt in/out — before the shared editor.
           onGoals ? el("button.ghost", { onclick: () => { sheet.close(); onGoals(habit.habitId); } },

@@ -394,8 +394,12 @@ const onMergeMember = guard("merge member", async (fromId, intoId) => {
 });
 
 /** Type a number in — the only way half these habits ever get a value. */
-async function onLog(habit) {
+async function onLog(habitOrId) {
   if (demoBlocked()) return;
+  // An id as well as a habit. The habit sheet's Log button handed over habit.habitId, and the log
+  // sheet read .metric off a string: an unhandled rejection, so the button simply did nothing.
+  const habit = typeof habitOrId === "string" ? ctx.state.habits.get(habitOrId) : habitOrId;
+  if (!habit) return;
   const { openLogSheet } = await import("./ui/logsheet.js");
   // Mounted on <body>, not on the app root. A sync landing mid-entry repaints the root, and
   // anything living inside it would vanish with the number half typed.
@@ -501,6 +505,9 @@ const onHabitDetail = guard("habit detail", async (habitId) => {
     // The Workouts habit's detail carries the program: today's session, and the log under a button.
     onWorkout: isDemo ? null : onWorkout, onChooseProgram: isDemo ? null : onChooseProgram,
     onOpenWorkout,
+    // The v2 layer, with the phone's own minutes for the screen-time habit (local, never logged).
+    v2: ui.v2, phoneToday: shellToday().phoneToday, now: Date.now(),
+    onOpenFocus: caps().focusSettings && !isDemo ? onOpenFocus : null,
     onDone: () => refresh(),
   });
 });
@@ -748,6 +755,10 @@ function msUntilDayChange(state) {
 const clock = watchTheClock();
 
 async function refresh() {
+  // The demo is generated, not stored, so there is nothing to reload: repaint and stop. Without
+  // this, closing a habit sheet in the demo read the real (empty) store and dropped the reader
+  // onto onboarding mid-tour.
+  if (isDemo) { paint(); return; }
   const { getState, identity } = await import("./store.js");
   const { db } = await import("./db.js");
   const { memberId, code } = await identity();

@@ -179,6 +179,92 @@
 .v2-link { display: block; margin: 14px auto 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--teal); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .v2-dial-wrap { transition: none; } }
 
+/* ---- v2 habit layer: the habit detail in the layered frame ----
+   Colour only on the marks: past bars are one neutral, today wears the habit's category, and red is
+   kept for a ceiling actually broken. A floor day that fell short simply sits lower and paler under
+   the goal line, the same rule Today follows. Text stays in the two text colours throughout. */
+.hd.hd-v2 { gap: 0; padding: 0; }
+.hd-v2 .sec-title { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 28px 0 12px; border: 0; padding: 0; }
+.hd-v2 .hd-chart-wrap { margin: 24px 0 0; }
+.hd-v2 .hd-seg { background: var(--bg); padding: 3px; }
+.hd-v2 .hd-seg-btn { font-size: var(--fs-small); padding: 6px 14px; }
+.hd-v2 .hd-seg-btn.on { background: var(--surface-hi); color: var(--text); }
+.hd-v2 .hd-range-btn { font-size: var(--fs-small); background: none; }
+.hd-v2 .hd-chart, .hd-v2 .hd-ticks { grid-template-columns: repeat(var(--n, 14), minmax(0, 24px)); justify-content: space-between; column-gap: 4px; }
+.hd-v2 .hd-chart { height: 128px; }
+.hd-v2 .hd-chart::before { display: none; }
+.hd-v2 .hd-bar { background: none; border-radius: 4px 4px 0 0; }
+.hd-v2 .hd-bar-fill.is-hit { background: var(--chart-neutral); opacity: 0.75; }
+.hd-v2 .hd-bar-fill.is-miss { background: var(--chart-neutral); opacity: 0.35; }
+.hd-v2.is-ceiling .hd-bar-fill.is-miss { background: var(--danger); opacity: 1; }
+.hd-v2 .hd-bar.is-now { box-shadow: none; }
+.hd-v2 .hd-bar-fill.is-now, .hd-v2 .hd-bar.is-picked .hd-bar-fill.is-now { background: var(--c); opacity: 0.35; }
+/* Today, met already: solid in the habit's colour. (Still short, it is the faded fill above.) A
+   ceiling broken today keeps its red: that already happened. */
+.hd-v2 .hd-bar.is-open .hd-bar-fill.is-hit { background: var(--c); opacity: 1; }
+.hd-v2 .hd-bar.is-quiet { background: none; }
+.hd-v2 .hd-bar.is-quiet::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 8px; height: 2px; margin-left: -4px; border-radius: 1px; background: var(--dim); opacity: 0.6; }
+/* The picked bar: a faint band behind the column, not an outline. Without a track behind the bars,
+   an outlined column drew as an empty box over a day with nothing in it. */
+.hd-v2 .hd-bar.is-picked { outline: 0; background: rgba(234, 240, 255, 0.07); }
+/* A goal that moved, drawn solid at each bar's own number, so the step reads as one line. */
+.hd-v2 .hd-bar-goal { border-top: 1.5px solid rgba(234, 240, 255, 0.5); }
+.hd-v2 .hd-axis-goal, .hd-v2 .hd-axis-goal.is-ceiling { color: var(--dim); font-weight: 600; }
+.hd-v2 .hd-axis { font-size: 10px; }
+.hd-v2 .hd-tick { font-size: 10px; }
+.hd-v2 .hd-tick.is-now b { color: var(--text); }
+.hd-v2 .hd-scale { font-size: var(--fs-small); margin-top: 10px; }
+.hd-v2 .hd-detail { margin: 14px 0 0; border-radius: var(--r); box-shadow: none; }
+.hd-v2 .hd-detail-verdict.is-hit, .hd-v2 .hd-detail-verdict.is-miss { color: var(--text); }
+.hd-v2 .hd-extra-icon, .hd-v2 .hd-coach-icon, .hd-v2 .hd-crown { display: none; }
+
+.v2-stats { display: flex; margin: 18px 0 0; }
+.v2-stat { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-left: 14px; border-left: 1px solid var(--line); }
+.v2-stat:first-child { padding-left: 0; border-left: 0; }
+.v2-stat b { font-size: var(--fs-head); line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.v2-stat span { font-size: var(--fs-small); color: var(--dim); }
+.hd-v2 .hd-coach { margin: 18px 0 0; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--surface-hi); }
+.hd-v2 .hd-pills { margin: 12px 0 0; gap: 8px; }
+.hd-v2 .hd-pill { background: none; border: 1px solid var(--line); padding: 5px 10px; font-size: var(--fs-micro); }
+.hd-v2 .hd-stats { margin: 18px 0 0; }
+.hd-v2 .hd-stat { background: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--r-sm); }
+.hd-v2 .hd-flag { margin: 12px 0 0; }
+.hd-v2 .hd-rung { background: none; }
+.hd-v2 .hd-person { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; box-shadow: none; }
+.hd-v2 .hd-person:last-child { border-bottom: 0; }
+.hd-v2 .hd-person-name { font-size: var(--fs-body); font-weight: 500; }
+.hd-v2 .hd-person.is-me .hd-person-name { font-weight: 700; }
+.hd-v2 .hd-person-bar { height: 6px; background: var(--surface-hi); }
+.hd-v2 .hd-person-bar > i { background: var(--chart-neutral); }
+.hd-v2 .hd-person.is-me .hd-person-bar > i { background: var(--teal); }
+
+.v2-locked { margin-top: 24px; }
+.v2-figure { display: flex; align-items: baseline; gap: 8px; }
+.v2-figure b { font-size: var(--fs-figure); line-height: 44px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.v2-figure span { font-size: var(--fs-body); color: var(--dim); }
+.v2-budget { height: 8px; margin-top: 14px; border-radius: 4px; background: var(--surface-hi); overflow: hidden; }
+.v2-budget > i { display: block; height: 100%; border-radius: 4px; background: var(--c); }
+.v2-budget.is-over > i { background: var(--danger); }
+.v2-budget-cap { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--fs-small); color: var(--dim); }
+.v2-budget-cap b { color: var(--text); font-weight: 700; }
+.v2-apps { margin-top: 28px; }
+.v2-sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.v2-sec-head b { font-size: var(--fs-body); font-weight: 700; }
+.v2-sec-head span { font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.v2-app { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.v2-app-name { flex: 0 0 96px; min-width: 0; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-app-bar { flex: 1; min-width: 0; height: 8px; }
+.v2-app-bar > i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--c); }
+.v2-app-val { flex: 0 0 52px; text-align: right; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.v2-walked { display: flex; align-items: baseline; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--dim); }
+.v2-walked b { font-size: var(--fs-display); line-height: 32px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+
+.v2-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.v2-actions-row { display: flex; gap: 10px; }
+.v2-quiet { height: 48px; padding: 0 22px; border-radius: 999px; background: var(--surface-hi); color: var(--text); font-size: var(--fs-body); font-weight: 700; }
+.v2-quiet.is-block { width: 100%; }
+.sheet.v2 .v2-actions .v2-cta { margin-top: 0; flex: 1; }
+
 * { box-sizing: border-box; }
 
 html, body {
