@@ -343,6 +343,46 @@
 .v2-db-line2 b { color: var(--text); font-weight: 700; text-align: right; }
 .v2-db-week { margin-top: 24px; }
 
+/* ---- v2 Season sheet ---- */
+.v2-seg { margin-top: 22px; }
+.v2-table { margin-top: 14px; }
+.v2-trow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.v2-trow:last-child { border-bottom: 0; }
+.v2-trow-rank { flex: 0 0 20px; font-size: var(--fs-body); font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.v2-trow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-trow-name { font-size: var(--fs-body); font-weight: 500; }
+.v2-trow.is-me .v2-trow-name { font-weight: 700; }
+.v2-trow-crowns { margin-left: 8px; font-size: var(--fs-small); color: var(--dim); }
+.v2-trow-sub { font-size: var(--fs-small); color: var(--dim); }
+.v2-trow-pts { flex: none; font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+.v2-seasons-head { margin-top: 28px; margin-bottom: 4px; }
+.v2-seasons { display: flex; flex-direction: column; }
+.v2-season { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.v2-season-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-season-main b { font-size: var(--fs-body); font-weight: 700; }
+.v2-season-main span { font-size: var(--fs-small); color: var(--dim); }
+.v2-season-status { flex: none; font-size: var(--fs-small); color: var(--dim); }
+.v2-season.is-current .v2-season-status { color: var(--text); font-weight: 700; }
+.v2-schedule { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: var(--fs-small); color: var(--dim); }
+.v2-schedule .v2-link { margin: 0; padding: 8px 0 8px 12px; }
+
+/* ---- v2 week sheet ---- */
+.wk-sheet.wk-v2 { padding: 0; gap: 0; }
+.wk-v2 .sec-title { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 26px 0 12px; border: 0; padding: 0; }
+.wk-v2 .note-inline { margin-top: 10px; }
+.wk-v2 .wk-bar i { background: var(--chart-neutral); }
+.wk-v2 .wk-day.is-today .wk-bar i { background: var(--teal); }
+.wk-v2 .wk-habit-i { display: none; }
+.wk-sheet.wk-v2 .sec-title { margin: 26px 0 10px; }
+/* Plain rows with hairlines, not a card each; the words ("3 of 3 days") carry the state, so the
+   coloured edge that said it in colour alone goes. */
+.wk-v2 .wk-habits { gap: 0; }
+.wk-v2 .wk-habit { display: block; padding: 10px 0; border-radius: 0; background: none; border-left: 0; border-bottom: 1px solid var(--line); }
+.wk-v2 .wk-habit-n { font-size: var(--fs-body); font-weight: 600; }
+.wk-v2 .wk-habit-s { font-size: var(--fs-small); }
+.wk-v2 .wk-cat-n .v2-dot { display: inline-block; vertical-align: middle; width: 8px; height: 8px; }
+.wk-v2 .wk-cat-bar i { background: var(--chart-neutral); }
+
 /* ---- v2 My goal ---- */
 .form.goals-v2 { padding: 0; gap: 0; }
 .goals-v2 .starters { margin-top: 22px; }

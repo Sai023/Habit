@@ -47,8 +47,8 @@ export function boardV2(ctx, extras = {}) {
       el("div.v2-top-text",
         el("h1.v2-top-title", "Board"),
         el("p.v2-top-sub", boardSub(ctx.today))),
-      season && ctx.onSeasons
-        ? el("button.v2-chip", { type: "button", onclick: () => ctx.onSeasons() },
+      season && (ctx.onSeasonSheet || ctx.onSeasons)
+        ? el("button.v2-chip", { type: "button", onclick: () => (ctx.onSeasonSheet || ctx.onSeasons)() },
             season.index ? "Season " + season.index : "Season", icon("chevron", 16))
         : null,
       el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenHabits(), "aria-label": "Menu" }, icon("menu", 22)),
@@ -74,7 +74,8 @@ export function boardV2(ctx, extras = {}) {
     extras.beacon || null,
 
     el("div.v2-board-links",
-      ctx.onBoardView ? el("button.v2-link", { type: "button", onclick: () => ctx.onBoardView("season") }, "Season standings") : null,
+      // Season standings live in the Season sheet now (the chip above). Awards stays a link until
+      // it moves to Me in Phase 5.
       ctx.onBoardView ? el("button.v2-link", { type: "button", onclick: () => ctx.onBoardView("awards") }, "Awards") : null,
       ctx.onScoring ? el("button.v2-link", { type: "button", onclick: () => ctx.onScoring() }, "How scoring works") : null,
       ctx.onTravel ? el("button.v2-link", { type: "button", onclick: () => ctx.onTravel() }, "Travel mode") : null,

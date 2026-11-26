@@ -96,7 +96,7 @@ function paint() {
     onReorderMode, onReorder,
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
-    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus,
+    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet,
   });
 }
 
@@ -333,7 +333,16 @@ const onScoring = guard("scoring", async () => {
 /** One person's week, itemised: the days as bars and every habit as a count. */
 const onWeekRow = guard("week", async (row) => {
   const { openWeekSheet } = await import("./ui/weeksheet.js");
-  openWeekSheet(document.body, { row, ctx, onDone: () => {} });
+  openWeekSheet(document.body, { row, ctx, onDone: () => {}, v2: ui.v2 });
+});
+
+/** The v2 Season sheet, from the Board's Season chip: standings, all time, the seasons, the schedule. */
+const onSeasonSheet = guard("the season", async () => {
+  const { openSeasonV2Sheet } = await import("./ui/seasonv2sheet.js");
+  openSeasonV2Sheet(document.body, {
+    state: ctx.state, me: ctx.me, today: ctx.today,
+    onSeasons, onSchedule: isDemo ? null : onSchedule, onDone: () => {},
+  });
 });
 
 /** Your level: where you stand, what the next one asks, and the titles. */

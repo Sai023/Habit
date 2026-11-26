@@ -5,7 +5,7 @@ import { replay } from "../js/habits.js";
 import { ev, SOURCE, METRIC, AT_LEAST, PERIOD } from "../js/schema.js";
 import { leaderboard } from "../js/score.js";
 import { boardStart } from "../js/season.js";
-import { isoWeek, boardSub, raceBoard, raceTitle, silentNote, versus } from "../js/boardv2.js";
+import { isoWeek, boardSub, raceBoard, raceTitle, silentNote, versus, weekSub } from "../js/boardv2.js";
 
 let passed = 0;
 const failures = [];
@@ -83,6 +83,12 @@ test("the headline leads, trails, levels, or says the week has not begun", () =>
   const monday = { daysLeft: 7, lanes: [lane("me", 0, 700, 1), lane("jo", 0, 700, 2)] };
   assert.deepEqual(raceTitle(monday, "me"), { title: "Everyone starts level", sub: "7 days left · up to 700 more for you" });
   assert.equal(raceTitle({ daysLeft: 3, lanes: [lane("me", 100, 400, 1)] }, "me").title, "Your week");
+});
+
+test("the week sheet's line says the week, the points so far and the rate", () => {
+  assert.equal(weekSub({ pct: 79, points: 315, bonusPoints: 0 }, "2026-11-26"), "Week 48 · 315 so far · 79 a day");
+  assert.equal(weekSub({ pct: 79, points: 315, bonusPoints: 7 }, "2026-11-26"), "Week 48 · 315 so far +7 · 79 a day");
+  assert.equal(weekSub({ pct: null }, "2026-11-26"), "Week 48 · nothing scored yet");
 });
 
 test("a silent phone is said only on your own lane, only when it happened", () => {

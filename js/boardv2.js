@@ -114,6 +114,17 @@ export function silentNote(board) {
   return { title: "Nothing came through from your phone", sub: "on " + n + (n === 1 ? " goal" : " goals") + " this week, so those earned nothing." };
 }
 
+/** The week sheet's line: "Week 48 · 315 so far · 79 a day", with bonus when there is some. */
+export function weekSub(row, today) {
+  const parts = ["Week " + isoWeek(today)];
+  if (row.pct == null) parts.push("nothing scored yet");
+  else {
+    parts.push(Math.round(row.points || 0) + " so far" + (row.bonusPoints ? " +" + Math.round(row.bonusPoints) : ""));
+    parts.push(row.pct + " a day");
+  }
+  return parts.join(" · ");
+}
+
 /**
  * You against one other person: each habit you both track, as two rates on a 0–100 line, with
  * where each of you is ahead said in words underneath. Rates are clamped at 100: past the goal is
