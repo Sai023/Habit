@@ -43,7 +43,7 @@ export function openHabitsSheet(
   host,
   {
     state, me, today, onEditHabit, onEditGoals, onOpenSettings, onInvite,
-    onMergeMember, embedded = false, onClosed,
+    onMergeMember, embedded = false, onClosed, v2On = false, onToggleV2 = null,
   },
 ) {
   const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); } });
@@ -113,6 +113,13 @@ export function openHabitsSheet(
       embedded && onOpenSettings
         ? el("button.link", { onclick: () => handOffTo(() => onOpenSettings()) },
             "You — name, group, reminders, backup →")
+        : null,
+
+      // The v2 Today, while it is a preview. Inside Pause there is no address bar to add ?v2=1 to,
+      // so this is how the group tries it on their own phones, and how they come back.
+      onToggleV2
+        ? el("button.link", { onclick: () => handOffTo(() => onToggleV2(!v2On)) },
+            v2On ? "Back to the current Today" : "Try the new Today (preview) →")
         : null,
     ];
   }

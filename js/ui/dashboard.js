@@ -24,6 +24,7 @@ import { lifetime } from "../levels.js";
 import { activityItems } from "../activity.js";
 import { todayModel, cardModel } from "../today.js";
 import { levelMark } from "./levelmark.js";
+import { todayV2, hasTodayV2 } from "./todayv2.js";
 import {
   AT_MOST, AGGREGATE, T, VISIBILITY, PERIOD, SOURCE, METRIC, PAUSE_METRICS, AUTOMATIC_SOURCES,
   isInterventionHabit,
@@ -44,9 +45,12 @@ const TABS = [
 ];
 
 export function renderApp(root, ctx) {
+  // The v2 Today, behind its switch (see flags.js), draws its own header. The Board keeps the
+  // current one until Board v2, and so do the empty states, which have nothing to put in a dial.
+  const v2Today = !!ctx.v2 && ctx.tab !== "board" && hasTodayV2(ctx);
   render(root,
-    header(ctx),
-    el("main.main", ctx.tab === "board" ? boardTab(ctx) : todayTab(ctx)),
+    v2Today ? null : header(ctx),
+    el("main.main" + (v2Today ? ".is-v2" : ""), ctx.tab === "board" ? boardTab(ctx) : v2Today ? todayV2(ctx) : todayTab(ctx)),
     nav(ctx),
   );
 }

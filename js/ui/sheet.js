@@ -76,7 +76,7 @@ let openCount = 0;
  * `onClose` fires exactly once, however the sheet went away — dismissed or closed by its own
  * button — so callers can refresh on the way out without tracking which happened.
  */
-export function openSheet(host = document.body, { onClose } = {}) {
+export function openSheet(host = document.body, { onClose, variant = null } = {}) {
   let closed = false;
   openCount++;
   if (openCount === 1) setSheetOpen(true);
@@ -140,7 +140,9 @@ export function openSheet(host = document.body, { onClose } = {}) {
     // is carried across; a sheet that got shorter simply clamps.
     const before = layer.querySelector(".sheet");
     const scrolled = before ? before.scrollTop : 0;
-    render(layer, el("div.sheet", el("div.sheet-grip"), ...children));
+    // [variant] is one extra class on the panel ("v2" for the layered screens), so a v2 sheet keeps
+    // this component's drag, Back and visibility checks and only looks different.
+    render(layer, el("div.sheet" + (variant ? "." + variant : ""), el("div.sheet-grip"), ...children));
     if (scrolled > 0) {
       const after = layer.querySelector(".sheet");
       if (after) after.scrollTop = scrolled;

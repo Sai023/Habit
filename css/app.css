@@ -78,6 +78,107 @@
 .v2-head-sub { font-size: var(--fs-small); line-height: 18px; color: var(--dim); margin: 4px 0 0; }
 .v2-close { width: 36px; height: 36px; flex: none; border: 0; border-radius: 999px; background: var(--surface-hi); color: var(--dim); display: grid; place-items: center; cursor: pointer; }
 
+/* A category's hue as one variable, so a dot, an arc and a meter all take it the same way. Text
+   never does: colour stays on the marks. */
+.c-fitness    { --c: var(--cat-fitness); }
+.c-discipline { --c: var(--cat-discipline); }
+.c-rest       { --c: var(--cat-rest); }
+.c-money      { --c: var(--cat-money); }
+.c-none       { --c: var(--chart-neutral); }
+
+/* ---- v2 Today (layer 0) ---- */
+.main.is-v2 { padding: 0 var(--pad-wide) 24px; gap: 0; }
+.v2-today { display: flex; flex-direction: column; }
+
+.v2-top { display: flex; align-items: center; gap: 12px; padding: calc(16px + env(safe-area-inset-top)) 0 0; }
+.v2-top-text { flex: 1; min-width: 0; }
+.v2-top-title { font-size: var(--fs-title); font-weight: 800; line-height: 28px; letter-spacing: -0.01em; margin: 0; }
+.v2-top-sub { font-size: var(--fs-small); line-height: 18px; color: var(--dim); margin: 2px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-top-lvl { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.v2-top-menu { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--dim); }
+.v2-done { flex: none; height: 36px; padding: 0 18px; border-radius: 999px; background: var(--teal); color: var(--bg); font-size: var(--fs-small); font-weight: 700; }
+
+.v2-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.v2-line { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font-size: var(--fs-small); line-height: 18px; color: var(--dim); padding: 6px 0; white-space: pre-wrap; }
+.v2-line b { color: var(--text); font-weight: 700; }
+.v2-line > span:first-of-type { flex: 1; min-width: 0; }
+.v2-line-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+.v2-line-go { flex: none; color: var(--dim); display: grid; }
+
+.v2-dial-wrap { display: flex; justify-content: center; margin-top: 20px; transition: opacity 200ms ease; }
+.v2-dial-wrap.is-faded { opacity: 0.35; }
+.v2-dial { position: relative; width: 220px; height: 220px; padding: 0; border-radius: 50%; display: block; }
+.v2-dial:disabled { cursor: default; }
+.v2-dial svg { display: block; }
+.v2-dial-track { fill: var(--surface-hi); }
+.v2-dial-track.is-pending { fill: var(--c); opacity: 0.26; }
+.v2-dial-fill { fill: var(--c); }
+.v2-dial-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.v2-dial-n { font-size: var(--fs-hero); font-weight: 800; line-height: 64px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.v2-dial-of { font-size: var(--fs-small); line-height: 18px; color: var(--dim); margin-top: 4px; white-space: pre-wrap; }
+
+.v2-act { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; }
+.v2-act:empty { display: none; }
+.v2-cta { min-width: 220px; height: 48px; padding: 0 24px; border-radius: 999px; background: var(--teal); color: var(--bg); font-size: var(--fs-body); font-weight: 700; white-space: pre; }
+.v2-cta:active { background: var(--teal-soft); }
+.v2-cta.is-block { width: 100%; min-width: 0; }
+.v2-rest { margin: 0; font-size: var(--fs-small); color: var(--dim); text-align: center; }
+
+.v2-alert { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: var(--r); background: rgba(240, 180, 41, 0.12); border: 1px solid var(--amber); text-align: left; }
+.v2-alert-ic, .v2-alert-go { flex: none; display: grid; color: var(--amber); }
+.v2-alert-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-alert-text b { font-size: var(--fs-body); line-height: 22px; font-weight: 700; }
+.v2-alert-text span { font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+
+.v2-rows { margin-top: 18px; }
+.v2-list { display: flex; flex-direction: column; }
+.v2-row { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.v2-list > .v2-row:last-child { border-bottom: 0; }
+.v2-row-main { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; -webkit-touch-callout: none; user-select: none; }
+.v2-row-main:disabled { cursor: default; }
+.v2-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.v2-row-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-row-val { flex: none; font-size: var(--fs-body); font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.v2-row-val.is-quiet { color: var(--dim); font-weight: 500; }
+.v2-row-val.is-warn { color: var(--amber); }
+.v2-row-target { color: var(--dim); font-weight: 500; }
+.v2-row-done { flex: none; display: grid; color: var(--teal); }
+.v2-row-log { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--teal); color: var(--bg); font-size: var(--fs-small); font-weight: 700; }
+/* Arranging is about the names and their order; the numbers would only squeeze the names. */
+.v2-row.is-arranging .v2-row-val, .v2-row.is-arranging .v2-row-done { display: none; }
+.v2-arrange { flex: none; display: flex; align-items: center; gap: 2px; color: var(--dim); }
+.v2-step { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); }
+.v2-step:disabled { opacity: 0.3; cursor: default; }
+.v2-grip { width: 36px; height: 44px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.v2-row.is-dragging { position: relative; z-index: 3; background: var(--surface-hi); border-radius: 12px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); padding-left: 10px; }
+.v2-row.is-drop { box-shadow: inset 0 2px 0 var(--teal); }
+.v2-foot { display: block; margin: 14px auto 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--dim); }
+
+/* ---- v2 sheets: the panel openSheet draws, wearing the v2 corner and grabber ---- */
+.sheet.v2 { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 10px 24px calc(28px + env(safe-area-inset-bottom)); gap: 0; }
+/* The panel is a flex column that scrolls; without this a long sheet squeezes its children, and the
+   grip (all padding, four pixels of paint) is squeezed to nothing first. */
+.sheet.v2 > * { flex-shrink: 0; }
+.sheet.v2 .sheet-grip { width: 36px; height: 18px; padding: 7px 0; margin: 0 auto 10px; background: var(--chart-neutral); background-clip: content-box; opacity: 0.6; }
+.v2-meters { display: flex; flex-direction: column; gap: 18px; margin-top: 26px; }
+.v2-meter { display: flex; flex-direction: column; gap: 8px; }
+.v2-meter-top { display: flex; align-items: baseline; gap: 8px; }
+.v2-meter-name { flex: 1; min-width: 0; font-size: var(--fs-body); line-height: 22px; }
+.v2-meter-val { flex: none; font-size: var(--fs-body); line-height: 22px; font-variant-numeric: tabular-nums; }
+.v2-meter-val b { font-weight: 700; }
+.v2-meter-val span, .v2-meter-val.is-quiet { color: var(--dim); font-weight: 500; }
+.v2-meter-bar { height: 6px; border-radius: 3px; background: var(--surface-hi); overflow: hidden; }
+.v2-meter-bar.is-pending { background: var(--c); opacity: 0.26; }
+.v2-meter-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.v2-meter-why { margin: 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.v2-note { margin: 14px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.v2-bonus { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.v2-bonus-top { display: flex; justify-content: space-between; font-size: var(--fs-body); line-height: 22px; }
+.v2-bonus .v2-note { margin-top: 4px; }
+.sheet.v2 .v2-cta { margin-top: 24px; }
+.v2-link { display: block; margin: 14px auto 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--teal); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .v2-dial-wrap { transition: none; } }
+
 * { box-sizing: border-box; }
 
 html, body {

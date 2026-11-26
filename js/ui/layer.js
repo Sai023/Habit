@@ -25,11 +25,12 @@ function closeIcon() {
 
 /**
  * The header for a v2 layer. [onClose] is the sheet's own close, so the button, the backdrop and
- * the system Back all leave the same way.
+ * the system Back all leave the same way. [grabber] false inside openSheet, whose panel already
+ * draws the grip that drags it (styled as the v2 grabber under `.sheet.v2`).
  */
-export function layerHeader({ title, sub = null, onClose }) {
+export function layerHeader({ title, sub = null, onClose, grabber = true }) {
   return [
-    el("div.v2-grabber", { "aria-hidden": "true" }),
+    grabber ? el("div.v2-grabber", { "aria-hidden": "true" }) : null,
     el("div.v2-head",
       el("div.v2-head-text",
         el("h2.v2-head-title", { text: title }),

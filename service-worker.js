@@ -26,7 +26,7 @@
 // version moves on its own.
 
 // GEN:VERSION-START — content hash of SHELL, written by scripts/gen-sw-shell.mjs
-const CACHE_VERSION = "goalbuddy-d423a422af4e";
+const CACHE_VERSION = "goalbuddy-cad7d891defb";
 // GEN:VERSION-END
 
 const SHELL = [
@@ -42,10 +42,14 @@ const SHELL = [
   "./js/cardorder.js",
   "./js/config.js",
   "./js/dailyfacts.js",
+  "./js/dayview.js",
   "./js/db.js",
   "./js/dom.js",
   "./js/edits.js",
+  "./js/explain.js",
   "./js/facts.js",
+  "./js/flags.js",
+  "./js/geometry.js",
   "./js/habits.js",
   "./js/history.js",
   "./js/id.js",
@@ -65,6 +69,7 @@ const SHELL = [
   "./js/sync-adapter.js",
   "./js/sync.js",
   "./js/today.js",
+  "./js/todayv2.js",
   "./js/ui/cardorder.js",
   "./js/ui/confirmsheet.js",
   "./js/ui/dashboard.js",
@@ -76,6 +81,7 @@ const SHELL = [
   "./js/ui/habitdetail.js",
   "./js/ui/habitsheet.js",
   "./js/ui/invitesheet.js",
+  "./js/ui/layer.js",
   "./js/ui/levelmark.js",
   "./js/ui/levelsheet.js",
   "./js/ui/logsheet.js",
@@ -84,10 +90,12 @@ const SHELL = [
   "./js/ui/programsheet.js",
   "./js/ui/pulltorefresh.js",
   "./js/ui/schedulesheet.js",
+  "./js/ui/scoresheet.js",
   "./js/ui/scoringsheet.js",
   "./js/ui/seasonsheet.js",
   "./js/ui/seasonssheet.js",
   "./js/ui/sheet.js",
+  "./js/ui/todayv2.js",
   "./js/ui/travelsheet.js",
   "./js/ui/weeksheet.js",
   "./js/ui/workoutdraft.js",

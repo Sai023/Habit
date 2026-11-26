@@ -35,6 +35,50 @@ let capabilities = {
   // drawing its own bottom bar, because the shell is already drawing one.
   embedded: false,
 };
+/**
+ * What the shell said about this phone the last time it announced itself (it re-announces on every
+ * resume): whether Pause can watch, and today's minutes per slowed app. State rather than a
+ * capability, so it lives apart from `capabilities`, and it is LOCAL: the app names in phoneToday
+ * are what the sharing promise keeps on the phone, so they are drawn and never written to the log.
+ * Null from a shell too old to send them, which is not the same as Pause being off.
+ */
+let shellNow = { pause: null, phoneToday: null, at: 0 };
+
+/** The latest { pause, phoneToday, at } from the shell. See shellNow. */
+export function shellToday() {
+  return shellNow;
+}
+
+/** The pause status, cleaned: only an explicit false is "off". Pure, so the bridge test can hold it. */
+export function readPause(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    accessibility: raw.accessibility !== false,
+    usageAccess: raw.usageAccess === true,
+    lastHeardAt: Number(raw.lastHeardAt) || 0,
+  };
+}
+
+/** Today on the phone, cleaned: whole minutes, apps longest first, nothing that is not a number. */
+export function readPhoneToday(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const n = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Math.round(Number(x))) : 0);
+  const apps = Array.isArray(raw.apps)
+    ? raw.apps
+        .filter((a) => a && typeof a.name === "string")
+        .map((a) => ({ name: a.name, minutes: n(a.minutes) }))
+        .sort((a, b) => b.minutes - a.minutes)
+    : [];
+  return {
+    source: raw.source === "usage" ? "usage" : "pause",
+    minutes: n(raw.minutes),
+    apps,
+    breathingScreens: n(raw.breathingScreens),
+    opens: n(raw.opens),
+    walkedAway: n(raw.walkedAway),
+  };
+}
+
 const resumeListeners = new Set();
 let onSyncResult = null;
 let onChange = () => {};
@@ -126,6 +170,9 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate } =
         headless: !!info.headless,
         native: true,
       };
+      // Not capabilities: what the phone is doing now. Read here for the same reason as above, or
+      // they are dropped. See shellNow.
+      shellNow = { pause: readPause(info.pause), phoneToday: readPhoneToday(info.phoneToday), at: Date.now() };
       onReady(info.setup || null);
       onChange();
     },

@@ -18,7 +18,7 @@
 // all", written so that adding one to the shell without adding it here fails here.
 
 import assert from "node:assert/strict";
-import { installBridge, caps, setSheetOpen } from "../js/bridge.js";
+import { installBridge, caps, setSheetOpen, shellToday, readPause, readPhoneToday } from "../js/bridge.js";
 
 let passed = 0;
 const failures = [];
@@ -119,6 +119,35 @@ test("a capability the shell omits is false, not undefined", () => {
     if (k === "version") continue;
     assert.equal(got[k], absent(k), k + " should be empty when the shell does not announce it");
   }
+});
+
+// The phone's state, announced by 7.7.2 (83) and later: PhoneToday.pauseJson and todayJson. Field
+// names copied from PhoneToday.kt, for the same reason FLAGS is copied from HabitBridge.kt.
+test("Pause's status and today's minutes are read off the announcement", () => {
+  announce({
+    version: 1, embedded: true,
+    pause: { accessibility: false, usageAccess: true, lastHeardAt: 1764150000000 },
+    phoneToday: {
+      source: "usage", minutes: 52,
+      apps: [{ name: "TikTok", minutes: 9 }, { name: "Instagram", minutes: 43 }],
+      breathingScreens: 5, opens: 4, walkedAway: 1,
+    },
+  });
+  const now = shellToday();
+  assert.deepEqual(now.pause, { accessibility: false, usageAccess: true, lastHeardAt: 1764150000000 });
+  assert.equal(now.phoneToday.source, "usage");
+  assert.deepEqual(now.phoneToday.apps.map((a) => a.name), ["Instagram", "TikTok"], "longest first");
+  assert.equal(now.phoneToday.walkedAway, 1);
+});
+
+test("a shell too old to send Pause's status reads as unknown, never as off", () => {
+  announce({ version: 1, embedded: true });
+  assert.equal(shellToday().pause, null);
+  assert.equal(shellToday().phoneToday, null);
+  assert.equal(readPause({}).accessibility, true, "only an explicit false is off");
+  assert.equal(readPause({ accessibility: null }).accessibility, true);
+  assert.equal(readPhoneToday({ minutes: "x", apps: [{ name: 3 }, null] }).minutes, 0);
+  assert.deepEqual(readPhoneToday({ apps: [{ name: 3 }, null] }).apps, [], "nothing that is not a named app");
 });
 
 test("an announcement from an older shell does not throw", () => {

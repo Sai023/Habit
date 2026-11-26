@@ -14,7 +14,8 @@ import { dayKey, latestGoal, travelPeriod, addDays, groupDayHabit } from "./habi
 import { workoutLog } from "./workout.js";
 import { windowsToRead } from "./vitals.js";
 import { HABIT_DEFAULTS, PERIOD, MAX_BACKFILL_DAYS } from "./schema.js";
-import { installBridge, caps, isNative, setSyncConfig, openSettings, onAppResume } from "./bridge.js";
+import { installBridge, caps, isNative, setSyncConfig, openSettings, onAppResume, shellToday } from "./bridge.js";
+import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
@@ -30,7 +31,20 @@ const isDemo = params.get("demo") === "1";
 const inviteParam = params.get("i")
   || (location.pathname.startsWith("/i/") ? location.pathname.slice(3) : null);
 
+/**
+ * Whether this device shows the v2 Today: `?v2=1` turns it on and is remembered, `?v2=0` turns it
+ * off, and the menu has the same switch for a phone with no address bar. See flags.js.
+ */
+function readV2() {
+  let stored = null;
+  try { stored = localStorage.getItem(V2_KEY); } catch { /* storage blocked: the address decides */ }
+  const put = v2ToStore(location.search);
+  if (put != null) { try { localStorage.setItem(V2_KEY, put); } catch { /* this session only */ } }
+  return v2From(location.search, stored);
+}
+
 const ui = {
+  v2: readV2(),
   tab: params.get("tab") || "today",
   sync: { state: "LOCAL_ONLY", queued: 0 },
   boardView: "week",
@@ -80,6 +94,9 @@ function paint() {
     onTab, onStart, onFixSync, onEditHabit, onEditGoals, onOpenHabits, onLog, onSchedule, onSeasons, onHabitDetail,
     onOpenSettings, onOpenFocus, onBoardCategory, onBoardView, onSyncNow, onTravel,
     onReorderMode, onReorder,
+    // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
+    // an older shell or a browser, which is not the same as off).
+    v2: ui.v2, pause: shellToday().pause, onScoreSheet,
   });
 }
 
@@ -450,7 +467,26 @@ const onOpenHabits = guard("menu", async () => {
     onOpenSettings,
     onInvite,
     onMergeMember,
+    v2On: ui.v2,
+    onToggleV2,
     onClosed: () => refresh(),
+  });
+});
+
+/** Switch the v2 Today on or off on this device. A view preference: nothing reaches the log. */
+function onToggleV2(on) {
+  ui.v2 = !!on;
+  ui.reordering = false;
+  try { localStorage.setItem(V2_KEY, ui.v2 ? "1" : "0"); } catch { /* this session only */ }
+  paint();
+}
+
+/** The v2 score sheet: why today's number is what it is, one meter per habit. */
+const onScoreSheet = guard("the score", async () => {
+  const { openScoreSheet } = await import("./ui/scoresheet.js");
+  openScoreSheet(document.body, {
+    state: ctx.state, me: ctx.me, today: ctx.today, now: Date.now(),
+    onLog: ctx.demo ? null : onLog, onScoring, onDone: () => {},
   });
 });
 
