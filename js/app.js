@@ -96,7 +96,7 @@ function paint() {
     onReorderMode, onReorder,
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
-    v2: ui.v2, pause: shellToday().pause, onScoreSheet,
+    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus,
   });
 }
 
@@ -486,6 +486,15 @@ function onToggleV2(on) {
   try { localStorage.setItem(V2_KEY, ui.v2 ? "1" : "0"); } catch { /* this session only */ }
   paint();
 }
+
+/** The v2 Board's layer for one other person: you against them, habit by habit. */
+const onVersus = guard("the comparison", async (memberId) => {
+  const { openVersusSheet } = await import("./ui/versussheet.js");
+  openVersusSheet(document.body, {
+    state: ctx.state, me: ctx.me, today: ctx.today, memberId,
+    onWeekRow, onDone: () => {},
+  });
+});
 
 /** The v2 score sheet: why today's number is what it is, one meter per habit. */
 const onScoreSheet = guard("the score", async () => {

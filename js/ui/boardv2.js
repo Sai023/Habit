@@ -1,0 +1,114 @@
+// ui/boardv2.js — the v2 Board, drawn. Layer 0: who is winning this week, and can it still change?
+//
+// A lane per person: their points solid, what they could still reach by Sunday faint behind it, and
+// one mark at the leader's points across every lane, so "can they still catch the leader" is read
+// off the picture. Your lane is the one in teal. Tap your lane for your week, anyone else's for You
+// vs them. Everything decided here comes from boardv2.js (tested); this only draws.
+
+import { el } from "../dom.js";
+import { seasonProgress } from "../season.js";
+import { boardSub, raceBoard, raceTitle, silentNote } from "../boardv2.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function icon(kind, size = 20) {
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) {
+    svg.setAttribute(k, String(v));
+  }
+  const shapes = {
+    chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
+    menu: [["line", { x1: 4, y1: 7, x2: 20, y2: 7 }], ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }], ["line", { x1: 4, y1: 17, x2: 20, y2: 17 }]],
+    alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["line", { x1: 12, y1: 9, x2: 12, y2: 13 }], ["line", { x1: 12, y1: 17, x2: 12.01, y2: 17 }]],
+  }[kind] || [];
+  for (const [tag, attrs] of shapes) {
+    const node = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    svg.append(node);
+  }
+  return svg;
+}
+
+const pct = (x) => (Math.max(0, Math.min(1, x)) * 100).toFixed(1) + "%";
+
+/**
+ * The whole v2 Board. [extras] are the current Board's pieces that have not moved yet, drawn at the
+ * foot until their own v2 homes exist: the first-season beacon, the off-board note, the activity.
+ */
+export function boardV2(ctx, extras = {}) {
+  const board = raceBoard(ctx.state, ctx.me, ctx.today);
+  const head = raceTitle(board, ctx.me);
+  const season = seasonProgress(ctx.state, ctx.today);
+  const silent = silentNote(board);
+  const mine = board.lanes.find((l) => l.isMe);
+
+  return el("div.v2-board",
+    el("header.v2-top",
+      el("div.v2-top-text",
+        el("h1.v2-top-title", "Board"),
+        el("p.v2-top-sub", boardSub(ctx.today))),
+      season && ctx.onSeasons
+        ? el("button.v2-chip", { type: "button", onclick: () => ctx.onSeasons() },
+            season.index ? "Season " + season.index : "Season", icon("chevron", 16))
+        : null,
+      el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenHabits(), "aria-label": "Menu" }, icon("menu", 22)),
+    ),
+
+    silent && mine
+      ? el("button.v2-alert.v2-board-alert", { type: "button", onclick: () => ctx.onFixSync && ctx.onFixSync(mine.row) },
+          el("span.v2-alert-ic", icon("alert", 20)),
+          el("span.v2-alert-text", el("b", silent.title), el("span", silent.sub)),
+          el("span.v2-alert-go", icon("chevron", 18)))
+      : null,
+
+    el("div.v2-race-head",
+      el("h2.v2-race-title", head.title),
+      el("p.v2-race-sub", head.sub)),
+
+    el("div.v2-lanes", { role: "list" }, board.lanes.map((l) => lane(l, board, ctx))),
+    el("div.v2-legend", { "aria-hidden": "true" },
+      el("span.v2-key", el("i.v2-key-pts"), "Points"),
+      el("span.v2-key", el("i.v2-key-reach"), "Still possible by Sunday"),
+      el("span.v2-key", el("i.v2-key-lead"), "Lead")),
+
+    extras.beacon || null,
+
+    el("div.v2-board-links",
+      ctx.onBoardView ? el("button.v2-link", { type: "button", onclick: () => ctx.onBoardView("season") }, "Season standings") : null,
+      ctx.onBoardView ? el("button.v2-link", { type: "button", onclick: () => ctx.onBoardView("awards") }, "Awards") : null,
+      ctx.onScoring ? el("button.v2-link", { type: "button", onclick: () => ctx.onScoring() }, "How scoring works") : null,
+      ctx.onTravel ? el("button.v2-link", { type: "button", onclick: () => ctx.onTravel() }, "Travel mode") : null,
+    ),
+    extras.offBoard || null,
+    extras.activity || null,
+  );
+}
+
+/**
+ * One person's lane. Their points solid; the reach faint, from zero to what they could still have
+ * by Sunday; the leader's mark as a thin vertical line. Yours in teal, everyone else's neutral, so
+ * the eye finds you first and the rest read as context.
+ */
+function lane(l, board, ctx) {
+  const name = l.isMe ? "You" : (l.name || "Someone");
+  const open = () => {
+    if (l.isMe) { if (ctx.onWeekRow && l.played) ctx.onWeekRow(l.row); }
+    else if (ctx.onVersus) ctx.onVersus(l.memberId);
+  };
+  return el("button.v2-lane" + (l.isMe ? ".is-me" : ""), {
+    type: "button", role: "listitem", onclick: open,
+    "aria-label": name + ", " + l.points + " points, could reach " + l.possible + " by Sunday"
+      + (l.isMe ? ". Your week." : ". You against " + name + "."),
+  },
+    el("span.v2-avatar" + (l.isMe ? ".is-me" : ""), String(name).trim().charAt(0).toUpperCase() || "?"),
+    el("span.v2-lane-body",
+      el("span.v2-lane-top",
+        el("span.v2-lane-name", name),
+        el("span.v2-lane-pts", String(l.points), l.bonus > 0 ? el("span.v2-lane-bonus", " +" + l.bonus) : null)),
+      el("span.v2-track",
+        el("i.v2-track-reach", { style: "width:" + pct(l.reach) }),
+        el("i.v2-track-fill", { style: "width:" + pct(l.fill) }),
+        board.lead > 0 ? el("i.v2-track-lead", { style: "left:" + pct(board.leadAt) }) : null),
+    ),
+  );
+}

@@ -286,6 +286,63 @@
 .v2-guard-text span { font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
 .sheet.v2 .v2-guard .v2-cta { margin-top: 0; }
 
+/* ---- v2 Board (layer 0) ----
+   A lane per person. Yours teal, everyone else's the one neutral; the faint reach behind the solid
+   points is "still possible by Sunday"; one thin mark at the leader's points crosses every lane. */
+.v2-board { display: flex; flex-direction: column; }
+.v2-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px 0 14px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); font-weight: 700; color: var(--text); }
+.v2-chip svg { color: var(--dim); }
+.v2-board-alert { margin-top: 16px; }
+.v2-race-head { margin-top: 26px; }
+.v2-race-title { margin: 0; font-size: var(--fs-display); line-height: 32px; font-weight: 800; letter-spacing: -0.01em; }
+.v2-race-sub { margin: 6px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.v2-lanes { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
+.v2-lane { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; text-align: left; }
+.v2-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-hi); font-size: var(--fs-small); font-weight: 700; }
+.v2-avatar.is-me { box-shadow: inset 0 0 0 2px var(--teal); }
+.v2-lane-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.v2-lane-top { display: flex; align-items: baseline; gap: 8px; }
+.v2-lane-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-lane.is-me .v2-lane-name { font-weight: 700; }
+.v2-lane-pts { flex: none; font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+.v2-lane-bonus { color: var(--dim); font-weight: 500; }
+.v2-track { position: relative; display: block; height: 8px; }
+.v2-track::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: var(--line); }
+.v2-track-reach, .v2-track-fill { position: absolute; left: 0; top: 0; height: 8px; border-radius: 4px; background: var(--chart-neutral); }
+.v2-track-reach { opacity: 0.28; }
+.v2-lane.is-me .v2-track-reach, .v2-lane.is-me .v2-track-fill { background: var(--teal); }
+.v2-lane.is-me .v2-track-reach { opacity: 0.22; }
+.v2-track-lead { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: 0.7; }
+.v2-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: var(--fs-small); color: var(--dim); }
+.v2-key { display: inline-flex; align-items: center; gap: 6px; }
+.v2-key-pts, .v2-key-reach { display: inline-block; width: 14px; height: 6px; border-radius: 3px; background: var(--chart-neutral); }
+.v2-key-reach { opacity: 0.28; }
+.v2-key-lead { display: inline-block; width: 2px; height: 12px; border-radius: 1px; background: var(--text); opacity: 0.7; }
+.v2-board-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.v2-board-links .v2-link { margin: 0; }
+.v2-board .beacon { margin-top: 22px; }
+.v2-board > .sec-note { margin-top: 14px; }
+.v2-board > .sec { margin-top: 22px; }
+
+/* ---- You vs them: a dumbbell per shared habit, one 0–100% axis ---- */
+.v2-db-legend { display: flex; align-items: center; gap: 16px; margin-top: 22px; font-size: var(--fs-small); color: var(--dim); }
+.v2-db-note { margin-left: auto; }
+.v2-db { margin-top: 14px; }
+.v2-db-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.v2-db-name { flex: 0 0 96px; min-width: 0; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-db-plot { position: relative; flex: 1; height: 14px; margin: 0 6px; }
+.v2-db-line { position: absolute; left: 0; right: 0; top: 7px; height: 1px; background: var(--line); }
+.v2-db-gap { position: absolute; top: 6px; height: 2px; background: var(--chart-neutral); opacity: 0.8; }
+.v2-db-dot { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--dim); }
+.v2-db-dot.is-me { background: var(--teal); box-shadow: 0 0 0 2px var(--surface); }
+.v2-db-dot.is-me.is-same { top: 4px; width: 6px; height: 6px; margin-left: -3px; box-shadow: none; }
+.v2-db-legend .v2-db-dot { position: static; display: inline-block; margin: 0; width: 10px; height: 10px; }
+.v2-db-axis { display: flex; justify-content: space-between; padding-left: 114px; padding-right: 6px; margin-top: 6px; font-size: var(--fs-micro); color: var(--dim); }
+.v2-db-sum { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.v2-db-line2 { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-small); color: var(--dim); }
+.v2-db-line2 b { color: var(--text); font-weight: 700; text-align: right; }
+.v2-db-week { margin-top: 24px; }
+
 /* ---- v2 My goal ---- */
 .form.goals-v2 { padding: 0; gap: 0; }
 .goals-v2 .starters { margin-top: 22px; }

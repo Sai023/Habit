@@ -25,6 +25,7 @@ import { activityItems } from "../activity.js";
 import { todayModel, cardModel } from "../today.js";
 import { levelMark } from "./levelmark.js";
 import { todayV2, hasTodayV2 } from "./todayv2.js";
+import { boardV2 } from "./boardv2.js";
 import {
   AT_MOST, AGGREGATE, T, VISIBILITY, PERIOD, SOURCE, METRIC, PAUSE_METRICS, AUTOMATIC_SOURCES,
   isInterventionHabit,
@@ -48,9 +49,16 @@ export function renderApp(root, ctx) {
   // The v2 Today, behind its switch (see flags.js), draws its own header. The Board keeps the
   // current one until Board v2, and so do the empty states, which have nothing to put in a dial.
   const v2Today = !!ctx.v2 && ctx.tab !== "board" && hasTodayV2(ctx);
+  // The v2 Board is the week's race. Season standings and Awards keep the current views until
+  // their own v2 homes exist (the Season sheet, and Me), reached from links at its foot.
+  const v2Board = !!ctx.v2 && ctx.tab === "board" && ctx.state.members.size > 0
+    && (!ctx.boardView || ctx.boardView === "week");
+  const v2 = v2Today || v2Board;
   render(root,
-    v2Today ? null : header(ctx),
-    el("main.main" + (v2Today ? ".is-v2" : ""), ctx.tab === "board" ? boardTab(ctx) : v2Today ? todayV2(ctx) : todayTab(ctx)),
+    v2 ? null : header(ctx),
+    el("main.main" + (v2 ? ".is-v2" : ""),
+      v2Board ? boardV2(ctx, { beacon: seasonBeacon(ctx), offBoard: offBoardNote(ctx), activity: activitySection(ctx) })
+        : ctx.tab === "board" ? boardTab(ctx) : v2Today ? todayV2(ctx) : todayTab(ctx)),
     nav(ctx),
   );
 }
