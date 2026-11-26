@@ -487,6 +487,12 @@ export async function clearManual(habitId, day) {
   return commit(ev.clearLog(habitId, memberId, day, "manual"));
 }
 
+/** Take back one typed entry, by the event that wrote it, and leave the rest of the day alone. */
+export async function removeEntry(habitId, day, eventId) {
+  const { memberId } = await identity();
+  return commit(ev.clearLog(habitId, memberId, day, "manual", eventId));
+}
+
 // ---- workouts ----
 
 /** Follow a program, or none. */

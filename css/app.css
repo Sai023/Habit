@@ -265,6 +265,27 @@
 .v2-quiet.is-block { width: 100%; }
 .sheet.v2 .v2-actions .v2-cta { margin-top: 0; flex: 1; }
 
+/* ---- v2 log sheet ---- */
+.sheet.v2 .log-days, .sheet.v2 .log-mode { margin-top: 22px; }
+.sheet.v2 .log-mode { background: var(--bg); border-radius: 999px; padding: 4px; }
+.sheet.v2 .log-mode-btn { border-radius: 999px; min-height: 40px; }
+.sheet.v2 .log-mode-btn.on { background: var(--surface-hi); color: var(--text); }
+.sheet.v2 .field, .sheet.v2 .meter { margin-top: 20px; }
+.sheet.v2 .v2-log-actions { margin-top: 22px; }
+.sheet.v2 .v2-log-actions .v2-cta { margin-top: 0; flex: 1; }
+.v2-entries { margin-top: 28px; }
+.v2-entry { display: flex; align-items: baseline; gap: 12px; min-height: 44px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.v2-entry-val { flex: 0 0 auto; min-width: 48px; font-size: var(--fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+.v2-entry-note { flex: 1; min-width: 0; font-size: var(--fs-small); color: var(--dim); }
+.v2-entry.is-replaced .v2-entry-val { color: var(--dim); font-weight: 500; text-decoration: line-through; }
+.v2-entry-rm { flex: none; padding: 6px 0 6px 10px; font-size: var(--fs-small); font-weight: 600; color: var(--danger); }
+.v2-link.is-danger { color: var(--danger); }
+.v2-guard { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+.v2-guard-text { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--r); background: rgba(240, 180, 41, 0.12); border: 1px solid var(--amber); }
+.v2-guard-text b { font-size: var(--fs-body); font-weight: 700; }
+.v2-guard-text span { font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.sheet.v2 .v2-guard .v2-cta { margin-top: 0; }
+
 * { box-sizing: border-box; }
 
 html, body {

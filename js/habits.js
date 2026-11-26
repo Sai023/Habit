@@ -660,6 +660,9 @@ export function replay(events) {
           source: src,
           value: Number(p.value) || 0,
           ts: authoredAt(e),
+          // Which event wrote it, so one typed entry can be taken back on its own (LOG_CLEAR with
+          // an eventId) rather than the whole day's.
+          eventId: typeof e.eventId === "string" ? e.eventId : null,
           externalId: p.externalId || null,
           reading,
           entryMethod,
@@ -699,7 +702,13 @@ export function replay(events) {
         const list = logs.get(k);
         if (!list) break;
         const source = p.source || SOURCE.MANUAL;
-        const kept = list.filter((x) => x.source !== source);
+        // One entry, when the withdrawal names it: "remove the 5 at 14:40" and keep the rest of the
+        // day. A named id that is not a string is malformed and withdraws NOTHING; falling through
+        // to the whole-day rule would turn a bad field into a wiped day.
+        if (p.eventId != null && (typeof p.eventId !== "string" || !p.eventId)) break;
+        const kept = p.eventId
+          ? list.filter((x) => !(x.source === source && x.eventId === p.eventId))
+          : list.filter((x) => x.source !== source);
         if (kept.length) logs.set(k, kept);
         else logs.delete(k);
         break;
@@ -1110,6 +1119,19 @@ export function meterEntry(reading, last, day, sameDay = null) {
     perDay.push({ day: d, value: share });
   }
   return { puffs: total, days: gap, reset: false, perDay };
+}
+
+/**
+ * What this member typed for one habit-day, entry by entry, oldest first. Each carries the event
+ * that wrote it, which is what a single "Remove" withdraws; an entry from before ids were kept has
+ * none and can only go with the whole day.
+ */
+export function typedEntries(state, habit, memberId, day) {
+  const entries = state.logs.get(logKey(habit.habitId, memberId, day)) || [];
+  return entries
+    .filter((e) => e.source === SOURCE.MANUAL)
+    .map((e) => ({ eventId: e.eventId || null, value: e.value, ts: e.ts, reading: e.reading, entryMethod: e.entryMethod }))
+    .sort((a, b) => a.ts - b.ts);
 }
 
 export function manualOn(state, habit, memberId, day) {

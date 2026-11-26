@@ -406,6 +406,7 @@ async function onLog(habitOrId) {
   openLogSheet(document.body, {
     state: ctx.state, habit, me: ctx.me, today: ctx.today,
     onSaved: () => refresh(),
+    v2: ui.v2, now: Date.now(),
   });
 }
 

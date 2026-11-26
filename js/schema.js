@@ -433,8 +433,11 @@ export const ev = {
    * reads on an old build as a logged ZERO, which is a number nobody entered, and on a ceiling it
    * is a perfect day nobody had. A stale reading is at least a state that once existed.
    */
-  clearLog: (habitId, memberId, day, source = SOURCE.MANUAL) =>
-    ({ type: T.LOG_CLEAR, payload: p({ habitId, memberId, day, source }) }),
+  clearLog: (habitId, memberId, day, source = SOURCE.MANUAL, eventId = null) =>
+    ({ type: T.LOG_CLEAR, payload: p({ habitId, memberId, day, source, ...(eventId ? { eventId } : {}) }) }),
+  // [eventId] narrows the withdrawal to the one entry that event wrote ("remove the 5 at 14:40").
+  // A build from before it existed reads the same type without the field and withdraws the whole
+  // day's typed entries instead: the lenient side, and only until that phone loads the new page.
 
   /** Which program a member follows. One per member; the latest wins. `null` to follow none. */
   program: (memberId, programId) =>
@@ -485,7 +488,7 @@ export function validate(type, payload) {
   const p = payload || {};
   switch (type) {
     case T.LOG:          return _isStr(p.habitId) && _isStr(p.memberId) && _isDay(p.day); // value is coerced by the reducer; mirror its guard exactly, no stricter
-    case T.LOG_CLEAR:    return _isStr(p.habitId) && _isStr(p.memberId) && _isDay(p.day);
+    case T.LOG_CLEAR:    return _isStr(p.habitId) && _isStr(p.memberId) && _isDay(p.day) && (p.eventId == null || _isStr(p.eventId));
     case T.HABIT_DEF:    return _isStr(p.habitId);
     case T.HABIT_DELETE: return _isStr(p.habitId);
     case T.MEMBER:       return _isStr(p.memberId);

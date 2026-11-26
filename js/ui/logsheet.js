@@ -30,11 +30,13 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
-import { logValue, logMeter, clearManual } from "../store.js";
+import { logValue, logMeter, clearManual, removeEntry } from "../store.js";
 import {
   valueForPeriod, targetFor, periodKey, periodEnd, manualOn, sourceFor, keptByHandAllWeek,
-  addDays, isoDayOfWeek, lastReading, lastTypedAt, meterEntry, looksLikeCounterReading,
+  addDays, isoDayOfWeek, lastReading, lastTypedAt, meterEntry, looksLikeCounterReading, typedEntries,
 } from "../habits.js";
+import { layerHeader } from "./layer.js";
+import { logHeader, entryRows, counterGuard } from "../logview.js";
 import * as fmt from "./format.js";
 import { AGGREGATE, AT_MOST, AUTOMATIC_SOURCES, METRIC, PERIOD, SOURCE } from "../schema.js";
 
@@ -63,7 +65,12 @@ const UNIT = {
   [METRIC.APP_OPENS]: "opens",
 };
 
-export function openLogSheet(host, { state, habit, me, today, onSaved }) {
+export function openLogSheet(host, {
+  state, habit, me, today, onSaved,
+  // The v2 layer: the same sheet and rules, plus every entry listed with its time and removable on
+  // its own, and the counter catch worked out into a reading. See logview.js.
+  v2 = false, now = Date.now(),
+}) {
   const isSum = habit.aggregate === AGGREGATE.SUM;
   const scale = SCALE[habit.metric];
   const unit = scale ? scale.unit : (UNIT[habit.metric] || "");
@@ -171,7 +178,7 @@ export function openLogSheet(host, { state, habit, me, today, onSaved }) {
     for (let d = addDays(today, -(isoDayOfWeek(today) - 1)); d <= today; d = addDays(d, 1)) weekDays.push(d);
   }
 
-  const sheet = openSheet(host);
+  const sheet = openSheet(host, { variant: v2 ? "v2" : null });
   paint();
 
   function bump(by) {
@@ -182,7 +189,137 @@ export function openLogSheet(host, { state, habit, me, today, onSaved }) {
     paint();
   }
 
+  /**
+   * The day's typed entries, each with its time and its own Remove, in place of the single "Remove
+   * the N you entered". The note under them says what the day becomes once they are gone, because a
+   * watch takes back over and a hand-kept day turns into a miss, and only one of those is expected.
+   */
+  function entriesBlock() {
+    const rows = entryRows(typedEntries(state, habit, me, day), { metric: habit.metric, isSum, now });
+    if (!rows.length) return null;
+    return el("div.v2-entries",
+      el("div.v2-sec-head", el("b", "Entered " + when()), el("span", rows.length === 1 ? "1 entry" : rows.length + " entries")),
+      rows.map((r) => el("div.v2-entry" + (r.counts ? "" : ".is-replaced"),
+        el("b.v2-entry-val", r.value),
+        el("span.v2-entry-note", r.note),
+        r.removable
+          ? el("button.v2-entry-rm", { type: "button", disabled: busy, onclick: () => removeOne(r.eventId), "aria-label": "Remove the " + r.value + " entered " + r.note }, "Remove")
+          : null,
+      )),
+      rows.some((r) => !r.removable)
+        ? el("button.v2-link.is-danger", { type: "button", disabled: busy, onclick: () => undo() }, "Remove everything entered " + when())
+        : null,
+      el("p.v2-note", automatic
+        ? "Removing an entry hands its part of the day back to " + underneath + "."
+        : "With nothing left, the day counts as a miss until you enter something."),
+    );
+  }
+
+  /** The counter catch, worked out: what the number means as a reading, and one tap to use it. */
+  function guardBlock() {
+    const g = counterGuard(suspect, {
+      before: lastReading(state, habit, me, day),
+      sameDay: (() => { const s = lastReading(state, habit, me, addDays(day, 1)); return s && s.day === day ? s : null; })(),
+      day, today, typed,
+    });
+    return el("div.v2-guard",
+      el("div.v2-guard-text", el("b", g.head), el("span", g.text)),
+      el("button.v2-cta.is-block", { type: "button", disabled: busy, onclick: () => { meter = true; reading = String(suspect); suspect = null; save(); } }, g.use),
+      el("button.v2-link", { type: "button", disabled: busy, onclick: () => save(suspect) }, g.anyway),
+    );
+  }
+
+  function paintV2() {
+    const head = logHeader({
+      name: habit.name, direction: habit.direction, period: habit.period, metric: habit.metric,
+      target, current, when: day === today ? null : when(),
+    });
+    sheet.paint(
+      layerHeader({ title: head.title, sub: head.sub, onClose: () => sheet.close(), grabber: false }),
+      allWeek && weekDays.length > 1
+        ? el("div.log-days", weekDays.map((d) => el("button.log-day" + (d === day ? ".is-on" : ""), {
+            onclick: () => { aim(d); paint(); },
+            "aria-pressed": d === day ? "true" : "false",
+          }, d === today ? "Today" : fmt.dayLabel(d).split(",")[0])))
+        : null,
+      isMeter
+        ? el("div.log-mode", { role: "tablist", "aria-label": "How to enter it" },
+            el("button.log-mode-btn" + (meter ? ".on" : ""), {
+              type: "button", role: "tab", "aria-selected": meter ? "true" : "false",
+              onclick: () => { if (!meter) { meter = true; suspect = null; error = ""; paint(); } },
+            }, "Counter reading"),
+            el("button.log-mode-btn" + (!meter ? ".on" : ""), {
+              type: "button", role: "tab", "aria-selected": !meter ? "true" : "false",
+              onclick: () => { if (meter) { meter = false; suspect = null; error = ""; paint(); } },
+            }, "Puffs today"),
+          )
+        : null,
+      suspect != null ? guardBlock() : [
+        meter
+          ? meterField()
+          : byClock
+          ? el("div.field",
+              el("span.field-label", "Fell asleep → woke up"),
+              el("div.night-times",
+                el("input", { type: "time", value: bedAt, oninput: (e) => { bedAt = e.target.value; } }),
+                el("span.season-arrow", "→"),
+                el("input", { type: "time", value: wokeAt, oninput: (e) => { wokeAt = e.target.value; } }),
+              ),
+              (() => { const w = nightWindow(); return w
+                ? el("p.note-inline", fmt.value(METRIC.SLEEP, Math.round((w.end - w.start) / 60_000)) + " · the night before, when bedtime is after the wake time")
+                : el("p.note-inline", "Bedtime, then wake time."); })(),
+            )
+          : el("label.field",
+              el("span.field-label", isSum ? "Add how many?" : "What's the total now?"),
+              el("div.stepper",
+                el("button.step", { onclick: () => bump(-1), "aria-label": "Less" }, "−"),
+                el("input", {
+                  type: "number", min: "0", inputmode: "decimal", step: scale ? scale.step : 1, value: amount,
+                  oninput: (e) => { amount = e.target.value; suspect = null; },
+                }),
+                el("button.step", { onclick: () => bump(1), "aria-label": "More" }, "+"),
+              ),
+            ),
+        habit.metric === METRIC.SLEEP
+          ? el("button.v2-link", { type: "button", onclick: () => { byClock = !byClock; paint(); } },
+              byClock ? "Enter the hours instead" : "Enter bedtime and wake time instead")
+          : null,
+        error ? el("p.err", error) : null,
+        el("div.v2-actions-row.v2-log-actions",
+          canDeclareNone
+            ? el("button.v2-quiet", { type: "button", onclick: () => save(0), disabled: busy }, "None " + when())
+            : null,
+          el("button.v2-cta.is-block", { type: "button", onclick: () => save(), disabled: busy },
+            busy ? "Saving…" : isSum && !meter ? "Add it" : day === today ? "Save" : "Save for " + fmt.dayLabel(day).split(",")[0]),
+        ),
+      ],
+      entriesBlock(),
+      isMeter
+        ? el("p.v2-note", (() => {
+            const at = lastTypedAt(state, habit, me);
+            return at ? "Last updated " + fmt.updatedLabel(at, now) + "." : "Never updated yet.";
+          })())
+        : null,
+    );
+  }
+
+  /** Take back one entry, by the event that wrote it, and close. */
+  async function removeOne(eventId) {
+    if (busy || !eventId) return;
+    busy = true; error = ""; paint();
+    try {
+      await removeEntry(habit.habitId, day, eventId);
+      sheet.close();
+      onSaved();
+    } catch (err) {
+      error = "Couldn't remove it: " + (err && err.message ? err.message : err);
+      busy = false;
+      paint();
+    }
+  }
+
   function paint() {
+    if (v2) return paintV2();
     sheet.paint(
       el("div.sheet-head",
         el("span.card-icon", habit.icon || "◆"),

@@ -21,7 +21,7 @@
 // that could forget the first half is a log you could quietly launder.
 
 import assert from "node:assert/strict";
-import { replay, addDays, valueOn, manualOn, rawPeriodStatus, HIT, MISS, NO_DATA } from "../js/habits.js";
+import { replay, addDays, valueOn, manualOn, typedEntries, rawPeriodStatus, HIT, MISS, NO_DATA } from "../js/habits.js";
 import { ev, T, METRIC, AT_LEAST, AT_MOST, AGGREGATE, SOURCE, PERIOD } from "../js/schema.js";
 
 let passed = 0;
@@ -255,6 +255,61 @@ test("a withdrawal is a real event type an older build will skip", () => {
 
 test("the source defaults to manual, which is the only one a person can write", () => {
   assert.equal(ev.clearLog("puffs", ME, day(1)).payload.source, SOURCE.MANUAL);
+});
+
+// ---------------------------------------------------------------------------
+// One entry at a time
+// ---------------------------------------------------------------------------
+
+/** Three puff entries on day 1, with known event ids so one can be named. */
+function threeEntries(extra = []) {
+  return state(PUFFS, [
+    { eventId: "p-a", ts: at(1) + 1000, seq: 901, ...ev.log("puffs", ME, day(1), 3, "manual") },
+    { eventId: "p-b", ts: at(1) + 2000, seq: 902, ...ev.log("puffs", ME, day(1), 5, "manual") },
+    { eventId: "p-c", ts: at(1) + 3000, seq: 903, ...ev.log("puffs", ME, day(1), 2, "manual") },
+    ...extra,
+  ]);
+}
+
+test("one typed entry can be taken back on its own, and the rest of the day stays", () => {
+  const s = threeEntries([E(ev.clearLog("puffs", ME, day(1), "manual", "p-b"), at(1) + 4000)]);
+  assert.equal(valueOn(s, h(s, "puffs"), ME, day(1)), 5, "3 + 2, the 5 withdrawn");
+  assert.deepEqual(typedEntries(s, h(s, "puffs"), ME, day(1)).map((e) => e.eventId), ["p-a", "p-c"]);
+});
+
+test("typed entries come oldest first, each with the event that wrote it", () => {
+  const s = threeEntries();
+  const list = typedEntries(s, h(s, "puffs"), ME, day(1));
+  assert.deepEqual(list.map((e) => [e.eventId, e.value]), [["p-a", 3], ["p-b", 5], ["p-c", 2]]);
+  assert.ok(list[0].ts < list[1].ts && list[1].ts < list[2].ts);
+  assert.deepEqual(typedEntries(s, h(s, "puffs"), ME, day(2)), [], "a day with nothing typed has no entries");
+});
+
+test("naming an entry that is not there withdraws nothing, and a malformed name withdraws nothing", () => {
+  const missing = threeEntries([E(ev.clearLog("puffs", ME, day(1), "manual", "p-zzz"), at(1) + 4000)]);
+  assert.equal(valueOn(missing, h(missing, "puffs"), ME, day(1)), 10);
+  const bad = threeEntries([E({ type: T.LOG_CLEAR, payload: { v: 1, habitId: "puffs", memberId: ME, day: day(1), source: "manual", eventId: 42 } }, at(1) + 4000)]);
+  assert.equal(valueOn(bad, h(bad, "puffs"), ME, day(1)), 10, "a bad id must never fall through to wiping the day");
+});
+
+test("a single withdrawal leaves the sensor's rows alone", () => {
+  const s = state(STEPS, [
+    E(ev.log("steps", ME, day(1), 1969, "health_connect"), at(1)),
+    { eventId: "s-typed", ts: at(1) + 1000, seq: 950, ...ev.log("steps", ME, day(1), 6000, "manual") },
+    E(ev.clearLog("steps", ME, day(1), "manual", "s-typed"), at(1) + 2000),
+  ]);
+  assert.equal(valueOn(s, h(s, "steps"), ME, day(1)), 1969, "the watch is back in charge");
+});
+
+test("a single withdrawal keeps to the same backfill window as the whole-day one", () => {
+  const late = threeEntries([E(ev.clearLog("puffs", ME, day(1), "manual", "p-b"), at(30))]);
+  assert.equal(valueOn(late, h(late, "puffs"), ME, day(1)), 10, "a month later the day is closed");
+});
+
+test("the named entry rides on the same event type, and only when it is named", () => {
+  assert.equal(ev.clearLog("puffs", ME, day(1), "manual", "p-b").payload.eventId, "p-b");
+  assert.equal("eventId" in ev.clearLog("puffs", ME, day(1)).payload, false);
+  assert.equal(ev.clearLog("puffs", ME, day(1), "manual", "p-b").type, T.LOG_CLEAR);
 });
 
 if (failures.length) {
