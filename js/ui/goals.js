@@ -9,6 +9,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { setGoals, bindSource } from "../store.js";
 import { targetFor, isTracking, sourceFor, latestGoal } from "../habits.js";
 import { goalToShow } from "../edits.js";
@@ -40,11 +41,14 @@ const unitFor = (habit) => SCALE[habit.metric]?.unit
         [METRIC.ACTIVE_CALORIES]: "kcal", [METRIC.SCREEN_MINUTES]: "minutes",
         [METRIC.APP_OPENS]: "opens" }[habit.metric] || "");
 
-export function openGoalsSheet(host, { state, me, firstRun = false, focus = null, onEditHabit = null, onDone }) {
+export function openGoalsSheet(host, { state, me, firstRun = false, focus = null, onEditHabit = null, onDone, v2 = false }) {
   let saved = false;
+  // The v2 frame (never on the first run, which is onboarding's own screen): the same rows and the
+  // same rules, under the layered header, with "Edit the shared habit" kept a quiet link below.
+  const layered = v2 && !firstRun;
   // onDone fires once however this went away — saved or dismissed — so the caller can refresh on
   // the way out without having to work out which happened.
-  const sheet = openSheet(host, { onClose: () => onDone({ saved }) });
+  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: layered ? "v2" : null });
 
   // `focus` narrows the sheet to ONE habit — the personal panel you land on when you tap a habit,
   // where opting in/out and setting your own number is the whole point. Editing the shared habit
@@ -86,7 +90,34 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
   let busy = false;
   let error = "";
 
+  function paintV2() {
+    sheet.paint(
+      el("div.form.goals-v2",
+        layerHeader({
+          title: focused ? "My goal" : "Your goals",
+          sub: focused
+            ? (focused.name || "This habit") + " · yours alone, it changes nothing for anyone else"
+            : "Everyone's are separate. The group only agrees on what's tracked.",
+          onClose: () => sheet.close(), grabber: false,
+        }),
+        el("div.starters", rows.map(row)),
+        el("p.v2-note",
+          "Changes start counting tomorrow: from Monday for a weekly goal, from the 1st for a monthly one. "
+          + "Today is judged on what you'd already set."),
+        error ? el("p.err", error) : null,
+        el("button.v2-cta.is-block", { type: "button", onclick: submit, disabled: busy },
+          busy ? "Saving…" : focused ? "Save" : "Save my goals"),
+        focused && onEditHabit
+          ? el("div.goal-shared",
+              el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onEditHabit(focus); } }, "Edit the shared habit"),
+              el("p.v2-note", "Changes its name, target or schedule for the whole group, and delete lives in there too."))
+          : null,
+      ),
+    );
+  }
+
   function paint() {
+    if (layered) return paintV2();
     sheet.paint(
       el("div.form",
         el("h1", firstRun ? "What are you in for?"

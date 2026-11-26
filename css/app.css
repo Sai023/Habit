@@ -286,6 +286,14 @@
 .v2-guard-text span { font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
 .sheet.v2 .v2-guard .v2-cta { margin-top: 0; }
 
+/* ---- v2 My goal ---- */
+.form.goals-v2 { padding: 0; gap: 0; }
+.goals-v2 .starters { margin-top: 22px; }
+.goals-v2 > .v2-note { margin-top: 18px; }
+.goals-v2 > .v2-cta { margin-top: 20px; }
+.goals-v2 .goal-shared { margin-top: 10px; text-align: center; }
+.goals-v2 .goal-shared .v2-note { margin-top: 4px; }
+
 * { box-sizing: border-box; }
 
 html, body {

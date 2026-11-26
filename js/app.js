@@ -436,6 +436,7 @@ async function showGoals(firstRun = false, focus = null) {
     // way in that a habit tap used to land on directly.
     onEditHabit,
     onDone: () => refresh(),
+    v2: ui.v2,
   });
 }
 
