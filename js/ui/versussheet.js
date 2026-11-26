@@ -9,14 +9,17 @@ import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
 import { raceBoard, versus } from "../boardv2.js";
+import { cheersFor } from "../moments.js";
 
-export function openVersusSheet(host, { state, me, today, memberId, onWeekRow, onDone }) {
+export function openVersusSheet(host, { state, me, today, memberId, onWeekRow, onCheer = null, onDone }) {
   const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: "v2" });
   const board = raceBoard(state, me, today);
   const mine = board.lanes.find((l) => l.isMe);
   const theirs = board.lanes.find((l) => l.memberId === memberId);
   if (!mine || !theirs) { sheet.close(); return null; }
   const v = versus(mine.row, theirs.row);
+  // One cheer for their week, per day: once sent, the button says so rather than offering another.
+  const cheered = cheersFor(state, memberId, today, "week").from.includes(me);
 
   sheet.paint(
     layerHeader({ title: v.title, sub: v.sub, onClose: () => sheet.close(), grabber: false }),
@@ -44,9 +47,16 @@ export function openVersusSheet(host, { state, me, today, memberId, onWeekRow, o
       v.behindOn.length ? el("div.v2-db-line2", el("span", v.them + "’s ahead on"), el("b", v.behindOn.join(", "))) : null,
       !v.aheadOn.length && !v.behindOn.length && v.pairs.length ? el("p.v2-note", "Neck and neck on every habit you share.") : null,
     ),
-    onWeekRow && theirs.played
-      ? el("button.v2-quiet.is-block.v2-db-week", { type: "button", onclick: () => { sheet.close(); onWeekRow(theirs.row); } }, v.them + "’s week")
-      : null,
+    el("div.v2-actions-row.v2-db-actions",
+      onWeekRow && theirs.played
+        ? el("button.v2-quiet", { type: "button", onclick: () => { sheet.close(); onWeekRow(theirs.row); } }, v.them + "’s week")
+        : null,
+      onCheer
+        ? (cheered
+            ? el("button.v2-cta.is-block", { type: "button", disabled: true }, "Cheered " + v.them)
+            : el("button.v2-cta.is-block", { type: "button", onclick: () => { sheet.close(); onCheer(memberId, today, "week"); } }, "Cheer " + v.them))
+        : null,
+    ),
   );
   return sheet;
 }

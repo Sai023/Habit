@@ -474,6 +474,9 @@ export function replay(events) {
   const exemptions = [];
   const bindings = new Map();  // "member|habit" -> source
   const goals = new Map();     // "member|habit" -> { target, active }
+  // Cheers and nudges, in replay order. Social only: nothing reads these to score anything.
+  const social = [];
+  const socialSeen = new Set();
   let meta = {};
 
   // ---- Identity: fold merged member ids onto one canonical id ----
@@ -527,6 +530,30 @@ export function replay(events) {
     }
 
     switch (e.type) {
+      /**
+       * A cheer or a nudge. Both ids canonical (a merged identity cheers as one person), never to
+       * yourself, and the first of each kind wins: one cheer per sender per thing per day, one nudge
+       * per pair per day. Replay order is the same on every phone, so the same one survives on all.
+       */
+      case T.CHEER:
+      case T.NUDGE: {
+        const from = p.memberId;
+        const to = canon(p.to);
+        if (!from || !to || from === to) break;
+        const cheer = e.type === T.CHEER;
+        const about = cheer ? (typeof p.about === "string" && p.about ? p.about : "week") : null;
+        const key = (cheer ? "c|" + about : "n") + "|" + from + "|" + to + "|" + p.day;
+        if (socialSeen.has(key)) break;
+        socialSeen.add(key);
+        social.push({
+          kind: cheer ? "cheer" : "nudge",
+          from, to, day: p.day, about,
+          habitIds: cheer ? null : (Array.isArray(p.habitIds) ? p.habitIds.filter((x) => typeof x === "string") : []),
+          ts: authoredAt(e),
+        });
+        break;
+      }
+
       case T.META: {
         const next = { ...meta, ...p };
         // The trail of season rules, in the order they were written — see season.js for what a
@@ -919,7 +946,7 @@ export function replay(events) {
     if (h.period === PERIOD.MONTH) h.monthStart = monthStart;
   }
 
-  return { meta, habits, retired, members, logs, exemptions, bindings, goals, programs, workouts, aliases, excluded, engaged };
+  return { meta, habits, retired, members, logs, exemptions, bindings, goals, programs, workouts, aliases, excluded, engaged, social };
 }
 
 /**

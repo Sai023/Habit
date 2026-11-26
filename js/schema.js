@@ -33,6 +33,8 @@ export const T = {
   EXEMPT:       "habit_exempt",       // travel mode / planned rest — a range of days
   BINDING:      "habit_source",       // which source feeds one habit FOR ONE MEMBER
   GOAL:         "habit_goal",         // one member's own target, and whether they track it
+  CHEER:        "habit_cheer",        // one member cheers another, for one thing on one day (social only)
+  NUDGE:        "habit_nudge",        // one member nudges another about what is still open today (social only)
 };
 
 /**
@@ -444,6 +446,23 @@ export const ev = {
     ({ type: T.PROGRAM, payload: p({ memberId, programId }) }),
 
   /**
+   * A cheer, from [memberId] to [to], for one thing on one [day]: `about` is a habitId, or "week"
+   * for the week as a whole. Social only: nothing here is scored, ranked or counted towards a level.
+   * The sender rides in memberId so a merged identity folds the same way every other event does.
+   * An older build does not know the type and skips it, which only means it shows no cheer.
+   */
+  cheer: (memberId, to, day, about = "week") =>
+    ({ type: T.CHEER, payload: p({ memberId, to, day, about }) }),
+
+  /**
+   * A nudge, from [memberId] to [to], about what is still open for them on [day]. It reaches their
+   * phone on its next sync and is shown on their Today while those habits are still waiting. One
+   * per pair per day: the reducer keeps the first and ignores the rest, so it cannot become nagging.
+   */
+  nudge: (memberId, to, day, habitIds = []) =>
+    ({ type: T.NUDGE, payload: p({ memberId, to, day, habitIds }) }),
+
+  /**
    * One finished workout.
    *
    * `exercises` is `[{ id, sets: [n, n, n] }]` — the number done in each set, reps or seconds as
@@ -500,6 +519,8 @@ export function validate(type, payload) {
     case T.WORKOUT:      return _isStr(p.memberId) && _isDay(p.day);
     case T.VITALS:       return _isStr(p.memberId) && _isDay(p.day);
     case T.EXEMPT:       return _isStr(p.memberId) && _isDay(p.from) && _isDay(p.to);
+    case T.CHEER:        return _isStr(p.memberId) && _isStr(p.to) && _isDay(p.day) && (p.about == null || _isStr(p.about));
+    case T.NUDGE:        return _isStr(p.memberId) && _isStr(p.to) && _isDay(p.day) && (p.habitIds == null || Array.isArray(p.habitIds));
     case T.META:         return true;
     default:             return true;
   }

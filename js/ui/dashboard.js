@@ -57,7 +57,7 @@ export function renderApp(root, ctx) {
   render(root,
     v2 ? null : header(ctx),
     el("main.main" + (v2 ? ".is-v2" : ""),
-      v2Board ? boardV2(ctx, { beacon: seasonBeacon(ctx), offBoard: offBoardNote(ctx), activity: activitySection(ctx) })
+      v2Board ? boardV2(ctx, { beacon: seasonBeacon(ctx), offBoard: offBoardNote(ctx) })
         : ctx.tab === "board" ? boardTab(ctx) : v2Today ? todayV2(ctx) : todayTab(ctx)),
     nav(ctx),
   );

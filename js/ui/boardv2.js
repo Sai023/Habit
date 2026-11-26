@@ -8,6 +8,7 @@
 import { el } from "../dom.js";
 import { seasonProgress } from "../season.js";
 import { boardSub, raceBoard, raceTitle, silentNote } from "../boardv2.js";
+import { boardMoments } from "../moments.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -20,6 +21,7 @@ function icon(kind, size = 20) {
     chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
     menu: [["line", { x1: 4, y1: 7, x2: 20, y2: 7 }], ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }], ["line", { x1: 4, y1: 17, x2: 20, y2: 17 }]],
     alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["line", { x1: 12, y1: 9, x2: 12, y2: 13 }], ["line", { x1: 12, y1: 17, x2: 12.01, y2: 17 }]],
+    flame: [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" }]],
   }[kind] || [];
   for (const [tag, attrs] of shapes) {
     const node = document.createElementNS(SVG, tag);
@@ -81,7 +83,41 @@ export function boardV2(ctx, extras = {}) {
       ctx.onTravel ? el("button.v2-link", { type: "button", onclick: () => ctx.onTravel() }, "Travel mode") : null,
     ),
     extras.offBoard || null,
-    extras.activity || null,
+    moments(ctx),
+  );
+}
+
+/**
+ * Moments: who still has something open today (with Nudge), then what the group did (with Cheer).
+ * One action per row, on the right; the words on the left. Decided in moments.js.
+ */
+function moments(ctx) {
+  let list = [];
+  try { list = boardMoments(ctx, { limit: 8 }); } catch { list = []; }
+  if (!list.length) return null;
+  return el("section.v2-moments",
+    el("div.v2-sec-head", el("b", "Moments")),
+    list.map((m) => el("div.v2-moment",
+      el("span.v2-avatar" + (m.memberId === ctx.me ? ".is-me" : ""), String(m.who).charAt(0).toUpperCase()),
+      el("span.v2-moment-text",
+        el("span.v2-moment-line", el("b", m.who), " " + m.text),
+        el("span.v2-moment-sub", m.sub)),
+      m.kind === "open"
+        ? el("button.v2-pill.is-outline" + (m.nudged ? ".is-done" : ""), {
+            type: "button", disabled: m.nudged || !ctx.onNudge,
+            onclick: () => ctx.onNudge && ctx.onNudge(m.memberId, m.habitIds),
+            "aria-label": m.nudged ? "You nudged " + m.who + " today" : "Nudge " + m.who,
+          }, m.nudged ? "Nudged" : "Nudge")
+        // Your own moment cannot be cheered by you: no button, just the count once somebody has.
+        : !m.canCheer
+          ? (m.cheers ? el("span.v2-pill.is-count", { "aria-label": m.cheers + (m.cheers === 1 ? " cheer" : " cheers") }, icon("flame", 16), String(m.cheers)) : null)
+          : el("button.v2-pill" + (m.cheered ? ".is-on" : ""), {
+              type: "button", disabled: m.cheered || !ctx.onCheer,
+              onclick: () => ctx.onCheer && ctx.onCheer(m.memberId, m.day, m.about),
+              "aria-label": (m.cheers ? m.cheers + (m.cheers === 1 ? " cheer" : " cheers") : "No cheers yet")
+                + (m.cheered ? ", one of them yours" : ". Cheer " + m.who),
+            }, icon("flame", 16), m.cheers ? String(m.cheers) : null),
+    )),
   );
 }
 

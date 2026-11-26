@@ -14,6 +14,7 @@ import { orderHabits, idsOf, moveTo, shift } from "../cardorder.js";
 import { loadOrder, startDrag } from "./cardorder.js";
 import { travelPeriod, isTracking, rawDayStatus, EXEMPT } from "../habits.js";
 import { PAUSE_METRICS, METRIC } from "../schema.js";
+import { nudgesForMe } from "../moments.js";
 import {
   dayTitle, headerSub, weekStanding, pauseAlert, syncAlert, awayLine, rowFace, primaryAction,
   restLine, dialLabel,
@@ -60,7 +61,7 @@ export function todayV2(ctx) {
 
   return el("div.v2-today" + (reordering ? ".is-arranging" : ""),
     header(ctx, view, reordering),
-    reordering ? null : notices(ctx),
+    reordering ? null : notices(ctx, view),
     dial(view, ctx, reordering),
     reordering ? null : el("div.v2-act",
       alert ? alertCard(alert, ctx) : null,
@@ -101,8 +102,8 @@ function header(ctx, view, reordering) {
   );
 }
 
-/** The lines above the dial: a stopped sync, a trip. Each only while it is true. */
-function notices(ctx) {
+/** The lines above the dial: a stopped sync, a nudge, a trip. Each only while it is true. */
+function notices(ctx, view) {
   const canPull = !!(ctx.manualSync && !ctx.demo);
   const sync = syncAlert(ctx.sync, { syncing: ctx.syncing, canPull });
   const away = travelPeriod(ctx.state, ctx.me, ctx.today);
@@ -112,9 +113,12 @@ function notices(ctx) {
         .map((h) => h.name)
     : [];
   const trip = awayLine(away, ctx.today, still);
-  if (!sync && !trip) return null;
+  // Somebody nudged you, while what they nudged you about is still open. See moments.js.
+  const nudge = nudgesForMe(ctx.state, ctx.me, ctx.today, (view.waitingOn || []).map((w) => w.habitId));
+  if (!sync && !trip && !nudge) return null;
   return el("div.v2-notes",
     sync ? el("div.v2-line.is-warn", { role: "status" }, el("i.v2-line-dot"), el("span", el("b", sync.title), "  " + sync.sub)) : null,
+    nudge ? el("div.v2-line.is-nudge", { role: "status" }, el("i.v2-line-dot"), el("span", el("b", nudge.title), "  " + nudge.sub)) : null,
     trip ? el("button.v2-line", { type: "button", onclick: () => ctx.onTravel && ctx.onTravel() },
       el("span", el("b", trip.title), "  " + trip.sub), el("span.v2-line-go", icon("chevron", 16))) : null,
   );

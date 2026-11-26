@@ -96,7 +96,7 @@ function paint() {
     onReorderMode, onReorder,
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
-    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet,
+    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
   });
 }
 
@@ -501,8 +501,25 @@ const onVersus = guard("the comparison", async (memberId) => {
   const { openVersusSheet } = await import("./ui/versussheet.js");
   openVersusSheet(document.body, {
     state: ctx.state, me: ctx.me, today: ctx.today, memberId,
-    onWeekRow, onDone: () => {},
+    // Shown in the demo too, where pressing it says it is example data (onCheer is demo-guarded).
+    onWeekRow, onCheer, onDone: () => {},
   });
+});
+
+/** Cheer somebody for one thing on one day. Social only; it reaches them on their next sync. */
+const onCheer = guard("the cheer", async (to, day, about) => {
+  if (demoBlocked()) return;
+  const { cheer } = await import("./store.js");
+  await cheer(to, day, about);
+  await refresh();
+});
+
+/** Nudge somebody about what is still open for them today. One per pair per day. */
+const onNudge = guard("the nudge", async (to, habitIds) => {
+  if (demoBlocked()) return;
+  const { nudge } = await import("./store.js");
+  await nudge(to, ctx.today, habitIds || []);
+  await refresh();
 });
 
 /** The v2 score sheet: why today's number is what it is, one meter per habit. */

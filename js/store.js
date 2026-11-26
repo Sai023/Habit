@@ -487,6 +487,18 @@ export async function clearManual(habitId, day) {
   return commit(ev.clearLog(habitId, memberId, day, "manual"));
 }
 
+/** Cheer somebody, for one thing on one day ("week", or a habitId). Social only. */
+export async function cheer(to, day, about = "week") {
+  const { memberId } = await identity();
+  return commit(ev.cheer(memberId, to, day, about));
+}
+
+/** Nudge somebody about what is still open for them today. One per pair per day survives replay. */
+export async function nudge(to, day, habitIds = []) {
+  const { memberId } = await identity();
+  return commit(ev.nudge(memberId, to, day, habitIds));
+}
+
 /** Take back one typed entry, by the event that wrote it, and leave the rest of the day alone. */
 export async function removeEntry(habitId, day, eventId) {
   const { memberId } = await identity();
