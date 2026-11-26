@@ -54,8 +54,29 @@
   --fs-title:   22px;
   --fs-display: 28px;
 
+  /* v2 additions, mirrored in Tokens.kt. Nothing draws with these until the v2 screens switch on.
+     Two big-number steps: the one figure a screen leads with (the day dial's score), and the
+     figure a sheet leads with. A third surface tone for the dimmed layer under a sheet, one grey
+     for marks that are context rather than the subject (other people's lanes, past days), the
+     sheet's own corner, and the wider gutter the v2 screens breathe with. */
+  --fs-hero:    64px;
+  --fs-figure:  40px;
+  --scrim:          #05081A;
+  --chart-neutral:  #6B78A8;
+  --r-sheet:  28px;
+  --pad-wide: 20px;
+
   color-scheme: dark;
 }
+
+/* ---- v2 layers: a sheet's grabber and header. Unused until the v2 screens switch on. ---- */
+.v2-sheet { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 10px 24px 32px; }
+.v2-grabber { width: 36px; height: 4px; border-radius: 2px; background: var(--chart-neutral); opacity: 0.6; margin: 0 auto 18px; }
+.v2-head { display: flex; align-items: flex-start; gap: 12px; }
+.v2-head-text { flex: 1; min-width: 0; }
+.v2-head-title { font-size: var(--fs-title); font-weight: 800; line-height: 28px; margin: 0; }
+.v2-head-sub { font-size: var(--fs-small); line-height: 18px; color: var(--dim); margin: 4px 0 0; }
+.v2-close { width: 36px; height: 36px; flex: none; border: 0; border-radius: 999px; background: var(--surface-hi); color: var(--dim); display: grid; place-items: center; cursor: pointer; }
 
 * { box-sizing: border-box; }
 
