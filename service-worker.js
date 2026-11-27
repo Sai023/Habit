@@ -26,7 +26,7 @@
 // version moves on its own.
 
 // GEN:VERSION-START — content hash of SHELL, written by scripts/gen-sw-shell.mjs
-const CACHE_VERSION = "goalbuddy-4134b0182caf";
+const CACHE_VERSION = "goalbuddy-8115b8db6c5d";
 // GEN:VERSION-END
 
 const SHELL = [
@@ -53,6 +53,7 @@ const SHELL = [
   "./js/facts.js",
   "./js/flags.js",
   "./js/geometry.js",
+  "./js/groupv2.js",
   "./js/habitlayer.js",
   "./js/habits.js",
   "./js/history.js",
@@ -89,6 +90,7 @@ const SHELL = [
   "./js/ui/exercisesheet.js",
   "./js/ui/format.js",
   "./js/ui/goals.js",
+  "./js/ui/groupv2sheet.js",
   "./js/ui/habitdetail.js",
   "./js/ui/habitsheet.js",
   "./js/ui/invitesheet.js",
@@ -119,6 +121,7 @@ const SHELL = [
   "./js/update.js",
   "./js/vitals.js",
   "./js/workout.js",
+  "./js/workoutv2.js",
   // GEN:SHELL-END
 ];
 

@@ -177,6 +177,14 @@ export function demoState(now = Date.now()) {
   // score without doing anything, and until recently it was completely silent.
   events.push(E(ev.goal("lerato", "steps", { target: 8000 }), evening(day(-3), 21)));
 
+  // A program and a few sessions of it, so the Workouts layer has a week, a record and a "last
+  // time" to show. Separate from the Workouts habit's own count, as in the real thing.
+  events.push(E(ev.program(DEMO_ME, "match-fit"), t0));
+  const wo = (sessionId, n, exercises) => events.push(E(ev.workout(DEMO_ME, "match-fit", sessionId, day(n), { exercises }), evening(day(n), 19)));
+  wo("push-core", -10, [{ id: "pushup", sets: [12, 13, 14] }, { id: "dip", sets: [9, 9, 8] }]);
+  wo("legs-pull", -7, [{ id: "squat", sets: [15, 15, 14] }, { id: "glute-bridge", sets: [15, 15, 15] }, { id: "hollow-hold", sets: [30, 35, 35] }]);
+  wo("push-core", -3, [{ id: "pushup", sets: [14, 15, 17] }, { id: "dip", sets: [10, 10, 9] }]);
+
   // A trip that must not cost anyone their streak.
   events.push(E(ev.exempt("thabo", day(-4), day(-2), "travel"), evening(day(-5))));
 

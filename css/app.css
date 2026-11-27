@@ -505,6 +505,77 @@
 .sheet.v2 .v2-cele-actions .v2-cta { margin-top: 0; }
 .v2-cele-actions .v2-link { color: var(--dim); }
 
+/* ---- Workouts layer (v2 program hub) ---- */
+.wo-v2 .wo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 22px; }
+.wo-day { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-micro); color: var(--dim); }
+.wo-day i { width: 14px; height: 14px; border-radius: 50%; background: var(--surface-hi); }
+.wo-day.is-done i { background: var(--teal); }
+.wo-day.is-today i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--teal-soft); }
+.wo-day.is-today { color: var(--text); font-weight: 700; }
+.wo-day.is-future i { opacity: 0.5; }
+.wo-pace { margin: 14px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); text-align: center; font-variant-numeric: tabular-nums; }
+.wo-today { display: flex; flex-direction: column; gap: 3px; margin-top: 22px; padding: 16px; border-radius: var(--r); background: var(--surface-hi); }
+.wo-today .v2-cta { margin-top: 14px; }
+.wo-eyebrow { font-size: var(--fs-small); color: var(--dim); font-weight: 600; }
+.wo-today-name { font-size: var(--fs-head); line-height: 23px; font-weight: 700; }
+.wo-today-sub { font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.wo-draft { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.wo-draft-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wo-draft-text b { font-size: var(--fs-body); font-weight: 700; }
+.wo-draft-text span { font-size: var(--fs-small); color: var(--dim); }
+.wo-v2 .v2-sec-head { margin-top: 26px; }
+.wo-rows { display: flex; flex-direction: column; }
+.wo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; font-size: var(--fs-body); }
+.wo-row:last-child { border-bottom: 0; }
+.wo-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-row.is-rest .wo-row-name { color: var(--dim); }
+.wo-row-note { flex: none; font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.wo-row-note b { color: var(--text); font-weight: 700; }
+.wo-row-note.is-today { color: var(--text); font-weight: 700; }
+.wo-v2 .wo-before { margin-top: 22px; font-size: var(--fs-small); color: var(--dim); }
+
+/* The session screens, inside the layered frame: the same parts, quieter. */
+.sheet.v2 .wo .sheet-head { padding-top: 4px; }
+.sheet.v2 .wo .sheet-title { font-size: var(--fs-title); font-weight: 800; }
+.sheet.v2 .wo .tap { min-height: 52px; border-radius: 999px; background: var(--teal); color: var(--bg); font-weight: 700; }
+.sheet.v2 .wo .ghost { border-radius: 999px; }
+
+/* ---- Group layer ---- */
+.v2-list { display: flex; flex-direction: column; margin-top: 14px; }
+.v2-list-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.v2-list-row:last-child { border-bottom: 0; }
+.v2-list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-list-text b { font-size: var(--fs-body); font-weight: 600; line-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-list-text span { font-size: var(--fs-small); color: var(--dim); line-height: 18px; }
+.v2-list-value { flex: none; font-size: var(--fs-small); font-weight: 700; color: var(--text); }
+.v2-list-value.is-off { color: var(--dim); font-weight: 500; }
+.v2-group-actions { margin-top: 18px; }
+.v2-group-actions .v2-cta, .v2-group-actions .v2-quiet { flex: 1; min-width: 0; margin-top: 0; }
+.sheet.v2 .v2-group-actions .v2-cta { margin-top: 0; }
+.v2-group-retired { margin-top: 26px; }
+.v2-group-invite { margin-top: 24px; }
+.v2-group-merge { margin-top: 14px; }
+.v2-group .v2-board-links { margin-top: 18px; }
+
+/* ---- Edit the shared habit ---- */
+.ed-v2 .v2-cta.is-block { margin-top: 26px; }
+/* The editor's own section titles, as v2 section heads: sentence case, body size, no tracking. */
+.ed-v2 .sec-title { text-transform: none; letter-spacing: 0; font-size: var(--fs-body); font-weight: 700; color: var(--text); margin-top: 24px; }
+.ed-retire { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 14px; font-size: var(--fs-small); color: var(--dim); }
+.ed-retire .v2-link { margin: 0; }
+.v2-link.is-danger { color: var(--danger); }
+
+/* ---- Travel mode ---- */
+.tr-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 20px; }
+.tr-date { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-small); color: var(--dim); }
+.tr-date input { width: 100%; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-body); }
+.tr-arrow { flex: none; padding-bottom: 12px; color: var(--dim); }
+.tr-n { flex-basis: 100%; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.tr-v2 .v2-sec-head { margin-top: 24px; }
+.tr-note, .tr-lead { margin: 14px 0 0; font-size: var(--fs-small); line-height: 19px; color: var(--dim); }
+.tr-lead { font-size: var(--fs-body); line-height: 21px; color: var(--text); }
+.tr-v2 .v2-cta.is-block, .tr-v2 .v2-quiet.is-block { margin-top: 22px; }
+
 /* ---- v2 week sheet ---- */
 .wk-sheet.wk-v2 { padding: 0; gap: 0; }
 .wk-v2 .sec-title { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 26px 0 12px; border: 0; padding: 0; }

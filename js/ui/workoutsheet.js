@@ -39,7 +39,10 @@ import {
 } from "../workout.js";
 import * as fmt from "./format.js";
 import { keepScreenOn } from "../bridge.js";
-import { loadDraft, saveDraft, clearDraft, draftProgress } from "./workoutdraft.js";
+import { loadDraft, saveDraft, clearDraft, draftProgress, draftsInProgress } from "./workoutdraft.js";
+import { layerHeader } from "./layer.js";
+import { weekStrip, paceLine, hubSub, weeklyTarget, scheduleRows, doneThisWeek, todaySub, bestLines } from "../workoutv2.js";
+import { sourceFor } from "../habits.js";
 
 /** " reps", "s", " taps" — the unit as it follows a number. */
 /**
@@ -129,9 +132,90 @@ function buzz(pattern) {
  * one today suggests, and starts whichever is tapped. What gets logged is that session on the
  * day it was actually done.
  */
-export function openWorkoutSheet(host, { state, program, me, today, onDone, onChooseProgram, onHistory = null }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
-  hub(sheet, { state, program, me, today, onChooseProgram });
+export function openWorkoutSheet(host, { state, program, me, today, onDone, onChooseProgram, onHistory = null, v2 = false, habit = null }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
+  if (v2) hubV2(sheet, { state, program, me, today, onChooseProgram, onHistory, habit });
+  else hub(sheet, { state, program, me, today, onChooseProgram });
+}
+
+/**
+ * The v2 Workouts layer: the program hub. The week as seven days, the pace in words, today's
+ * session, one left half done, every session where it sits in the week, and the records. Starting a
+ * session hands over to the same session screens as before, drawn in the layered frame; their Back
+ * comes here. The words are workoutv2.js (tested).
+ */
+function hubV2(sheet, ctx) {
+  const { state, program, me, today, onChooseProgram, onHistory, habit } = ctx;
+  const plan = planFor(program, today);
+  const sessions = sessionsOf(program).map((x) => x.session);
+  const target = weeklyTarget(state, habit, me, today);
+  const strip = weekStrip(state, habit, me, today);
+  const done = strip.reduce((n, d) => n + d.done, 0);
+  const source = habit ? sourceFor(state, habit, me) : null;
+  const drafts = draftsInProgress(program, sessions, today);
+  const rows = scheduleRows(program, today, doneThisWeek(state, me, today));
+  const bests = bestLines(recordList(personalBests(state, me, program)), 3);
+
+  function start(session) {
+    const args = { ...ctx, session, back: () => hubV2(sheet, ctx) };
+    if (session.kind === "intervals") ropeSession(sheet, args);
+    else if (session.kind === "video") videoSession(sheet, args);
+    else setsSession(sheet, args);
+  }
+
+  sheet.paint(
+    el("div.wo.wo-v2",
+      layerHeader({ title: "Workouts", sub: hubSub(target, habit ? habit.period : null, program), onClose: () => sheet.close(), grabber: false }),
+
+      el("div.wo-week", { role: "list", "aria-label": done + " sessions this week" },
+        strip.map((d) => el("span.wo-day" + (d.done ? ".is-done" : "") + (d.isToday ? ".is-today" : "") + (d.isFuture ? ".is-future" : ""),
+          { role: "listitem", "aria-label": d.day + (d.done ? ", done" : "") },
+          el("i"), el("span", d.letter)))),
+      el("p.wo-pace", paceLine(habit, done, target, today, source)),
+
+      plan && plan.session
+        ? el("div.wo-today",
+            el("span.wo-eyebrow", "Today's session"),
+            el("b.wo-today-name", plan.session.name),
+            el("span.wo-today-sub", todaySub(state, me, plan.session, today)),
+            el("button.v2-cta.is-block", { type: "button", onclick: () => start(plan.session) }, "Start session"))
+        : el("div.wo-today.is-rest",
+            el("span.wo-eyebrow", "Today"),
+            el("b.wo-today-name", (plan && plan.rest) || "Rest day"),
+            el("span.wo-today-sub", (plan && plan.note) || "Or pick any session below. It counts on the day you do it.")),
+
+      drafts.map(({ session, at }) => el("div.wo-draft",
+        el("span.wo-draft-text",
+          el("b", session.name + ", half done"),
+          el("span", at.of ? at.done + " of " + at.of + " sets" : at.done + " rounds")),
+        el("button.v2-pill.is-outline", { type: "button", onclick: () => start(session) }, "Resume"))),
+
+      el("div.v2-sec-head", el("b", "All sessions")),
+      el("div.wo-rows", rows.map((r) => el(r.session ? "button.wo-row" : "div.wo-row.is-rest",
+        r.session ? { type: "button", onclick: () => start(r.session) } : {},
+        el("span.wo-row-name", r.days.split(" · ")[0] + " · " + r.name),
+        el("span.wo-row-note" + (r.isToday ? ".is-today" : r.done ? ".is-done" : ""), r.note)))),
+
+      bests.length
+        ? [
+            el("div.v2-sec-head", el("b", "Personal bests")),
+            el("div.wo-rows", bests.map((b) => el("div.wo-row",
+              el("span.wo-row-name", b.name),
+              el("span.wo-row-note", el("b", b.value), " · " + b.when)))),
+          ]
+        : null,
+
+      program.before
+        ? el("details.wo-before", el("summary", program.before.title), el("ul.wo-before-list", program.before.points.map((pt) => el("li", pt))))
+        : null,
+
+      el("div.v2-board-links",
+        onHistory && ((state.workouts && state.workouts.get(me)) || []).length
+          ? el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onHistory(); } }, "Every workout")
+          : null,
+        onChooseProgram ? el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onChooseProgram(); } }, "Change program") : null),
+    ),
+  );
 }
 
 /**

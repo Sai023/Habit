@@ -19,6 +19,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { confirmSheet } from "./confirmsheet.js";
 import { setTravelMode, endTravelMode } from "../store.js";
 import { addDays, daysBetween, travelPeriod } from "../habits.js";
@@ -31,8 +32,8 @@ const LENGTHS = [
   { days: 14, label: "Two weeks" },
 ];
 
-export function openTravelSheet(host, { state, me, today, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone({ saved }) });
+export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: v2 ? "v2" : null });
   let saved = false;
   let busy = false;
   let error = "";
@@ -174,8 +175,67 @@ export function openTravelSheet(host, { state, me, today, onDone }) {
     );
   }
 
+  /**
+   * v2 (the Travel mode layer): lengths first, because nobody counts days on a calendar; the dates
+   * as one line; what pauses in three short lines; one button that says how long.
+   */
+  function v2Form() {
+    fix();
+    const n = nights();
+    return el("div.form.tr-v2",
+      layerHeader({ title: "Travel mode", sub: "Days away don't count for you or against you", onClose: () => sheet.close(), grabber: false }),
+      el("div.log-mode.v2-seg", { role: "group", "aria-label": "How long" },
+        LENGTHS.map((l) => el("button.log-mode-btn" + (daysBetween(form.from, form.to) + 1 === l.days ? ".on" : ""), {
+          type: "button", onclick: () => { form.to = addDays(form.from, l.days - 1); paint(); },
+        }, l.label))),
+      el("div.tr-dates",
+        el("label.tr-date",
+          el("span", "From"),
+          el("input", { type: "date", value: form.from, min: today, oninput: (e) => {
+            if (!e.target.value) return;
+            form.from = e.target.value;
+            if (daysBetween(form.from, form.to) < 0) form.to = form.from;
+            paint();
+          } })),
+        el("span.tr-arrow", "→"),
+        el("label.tr-date",
+          el("span", "Until"),
+          el("input", { type: "date", value: form.to, min: form.from, oninput: (e) => {
+            if (!e.target.value) return;
+            form.to = e.target.value;
+            paint();
+          } })),
+        el("b.tr-n", n === 1 ? "1 day" : n + " days")),
+      el("div.v2-sec-head", el("b", "While you're away")),
+      el("ul.v2-rules",
+        el("li", "Daily habits pause, and every streak holds where it is"),
+        el("li", "Weekly and monthly goals pause only if the whole week or month is covered"),
+        el("li", "Reminders stop, and come back the morning after you return")),
+      el("p.tr-note", "Starts today at the earliest. A day that has already happened can't be excused."),
+      error ? el("p.err", error) : null,
+      el("button.v2-cta.is-block", { type: "button", onclick: start, disabled: busy },
+        busy ? "Saving…" : "Book " + (n === 1 ? "1 day" : n + " days") + " away"),
+    );
+  }
+
+  function v2Booked(period) {
+    const running = daysBetween(period.from, today) >= 0;
+    const left = daysBetween(today, period.to) + 1;
+    return el("div.form.tr-v2",
+      layerHeader({ title: running ? "You're away" : "Travel booked", sub: fmt.dayLabel(period.from) + " → " + fmt.dayLabel(period.to), onClose: () => sheet.close(), grabber: false }),
+      el("p.tr-lead", running
+        ? (left === 1 ? "Back tomorrow." : left + " days left, including today.") + " Nothing counts against you and every streak is held."
+        : "Starts " + fmt.dayLabel(period.from) + ". Until then everything is scored as usual."),
+      el("p.tr-note", "Reminders are off for these days and come back on their own the morning after."),
+      error ? el("p.err", error) : null,
+      el("button.v2-quiet.is-block", { type: "button", onclick: () => end(period), disabled: busy },
+        running ? "I'm back early" : "Cancel this trip"),
+    );
+  }
+
   function paint() {
-    sheet.paint(booked ? bookedView(booked) : form_());
+    if (v2) sheet.paint(booked ? v2Booked(booked) : v2Form());
+    else sheet.paint(booked ? bookedView(booked) : form_());
   }
 
   paint();

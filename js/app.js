@@ -270,11 +270,17 @@ const onWorkout = guard("workout", async () => {
   const program = programFor(ctx.state, ctx.me);
   if (!program) return onChooseProgram();
   const { openWorkoutSheet } = await import("./ui/workoutsheet.js");
+  // The Workouts habit, for the v2 hub's week and pace: the weekly sessions habit this person runs.
+  const { METRIC } = await import("./schema.js");
+  const { isTracking } = await import("./habits.js");
+  const habit = [...ctx.state.habits.values()].find((h) => h.metric === METRIC.SESSIONS && isTracking(ctx.state, h, ctx.me, ctx.today)) || null;
   openWorkoutSheet(document.body, {
     state: ctx.state, program, me: ctx.me, today: ctx.today,
     onDone: () => refresh(),
     onChooseProgram,
     onHistory,
+    v2: ui.v2,
+    habit,
   });
 });
 
@@ -533,12 +539,34 @@ async function onEditHabit(habitId) {
     today: ctx.today,
     habitId: habitId || null, // null means new
     onDone: () => refresh(),
+    v2: ui.v2,
   });
 }
+
+/** Bring a retired habit back for the group, under its own id so its history returns with it. */
+const onRestoreHabit = guard("bring back", async (habitId, def) => {
+  if (demoBlocked() || !def) return;
+  const { restoreHabit } = await import("./store.js");
+  await restoreHabit(habitId, def);
+  await refresh();
+});
 
 /** The menu: the habit list, your goals, and — inside Pause — the shell's own settings. */
 const onOpenHabits = guard("menu", async () => {
   if (demoBlocked()) return;
+  // v2: the Group layer — the habits with their rules, the people, the retired list.
+  if (ui.v2) {
+    const { openGroupSheet } = await import("./ui/groupv2sheet.js");
+    openGroupSheet(document.body, {
+      state: ctx.state, me: ctx.me, today: ctx.today,
+      embedded: caps().embedded,
+      onEditHabit, onEditGoals, onOpenSettings, onInvite, onMergeMember, onRestoreHabit,
+      v2On: ui.v2, onToggleV2,
+      onOpenMe: caps().embedded && !caps().meTab ? () => onTab("me") : null,
+      onClosed: () => refresh(),
+    });
+    return;
+  }
   const { openHabitsSheet } = await import("./ui/habitsheet.js");
   openHabitsSheet(document.body, {
     state: ctx.state,
@@ -628,6 +656,7 @@ const onTravel = guard("travel", async () => {
   openTravelSheet(document.body, {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onDone: () => refresh(),
+    v2: ui.v2,
   });
 });
 

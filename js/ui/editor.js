@@ -7,6 +7,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { confirmSheet } from "./confirmsheet.js";
 import { saveHabit, deleteHabit, bindSource, setGoals } from "../store.js";
 import { sourceFor, isTracking } from "../habits.js";
@@ -180,9 +181,9 @@ function categoryMap(metric) {
   );
 }
 
-export function openEditorSheet(host, { state, habitId, me, today, onDone }) {
+export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = false }) {
   let saved = false;
-  const sheet = openSheet(host, { onClose: () => onDone({ saved }) });
+  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: v2 ? "v2" : null });
 
   const existing = habitId ? state.habits.get(habitId) : null;
   const type0 = existing ? typeOf(existing) : TYPES[0];
@@ -316,8 +317,15 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone }) {
     const counts = SCORED_METRICS.has(t.metric);
 
     sheet.paint(
-      el("div.form",
-        el("h1", form.isNew ? "New habit" : "Edit habit"),
+      el("div.form" + (v2 ? ".ed-v2" : ""),
+        // v2: the layered header, saying plainly that this is the group's habit, not yours.
+        v2
+          ? layerHeader({
+              title: form.isNew ? "Add a habit" : (form.name || t.label),
+              sub: form.isNew ? "For everyone in the group" : "Changes this habit for everyone in the group",
+              onClose: () => sheet.close(), grabber: false,
+            })
+          : el("h1", form.isNew ? "New habit" : "Edit habit"),
 
         el("label.field",
           el("span.field-label", "Name"),
@@ -405,9 +413,18 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone }) {
 
 
         form.error ? el("p.err", form.error) : null,
-        el("button.tap", { onclick: submit, disabled: form.busy },
-          form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
-        !form.isNew ? el("button.link.danger", { onclick: remove }, "Delete this habit") : null,
+        v2
+          ? el("button.v2-cta.is-block", { type: "button", onclick: submit, disabled: form.busy },
+              form.busy ? "Saving…" : form.isNew ? "Add for everyone" : "Save for everyone")
+          : el("button.tap", { onclick: submit, disabled: form.busy },
+              form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
+        !form.isNew
+          ? v2
+            ? el("div.ed-retire",
+                el("button.v2-link.is-danger", { type: "button", onclick: remove }, "Retire this habit"),
+                el("span", "History is kept and anyone can bring it back"))
+            : el("button.link.danger", { onclick: remove }, "Delete this habit")
+          : null,
       ),
     );
   }
