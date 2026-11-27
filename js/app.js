@@ -96,7 +96,7 @@ function paint() {
     onReorderMode, onReorder,
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
-    v2: ui.v2, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
+    v2: ui.v2, meIsTab: !!caps().meTab, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
   });
 }
 
@@ -430,6 +430,17 @@ async function celebrateLevelUp() {
  * a screen that already moved on. Idempotent while a level sheet is open.
  */
 let levelAsked = false;
+
+/** A screen Pause's Settings asked the page to open ("group" or "invite"), kept until it can. */
+let pageAsked = null;
+function openAskedPage() {
+  if (!pageAsked || !ctx || onboarding || caps().headless) return;
+  if (document.querySelector(".sheet-layer")) return; // something is open; try on the next refresh
+  const what = pageAsked;
+  pageAsked = null;
+  if (what === "group") onOpenHabits();
+  else if (what === "invite") onInvite();
+}
 async function showLevelIfAsked() {
   if (!levelAsked || !ctx || onboarding || caps().headless) return;
   if (document.querySelector(".sheet-layer .lv")) { levelAsked = false; return; }
@@ -542,7 +553,7 @@ const onOpenHabits = guard("menu", async () => {
     v2On: ui.v2,
     onToggleV2,
     // Inside Pause the shell draws the tabs, and Me is not one of them until 7.9.
-    onOpenMe: ui.v2 && caps().embedded ? () => onTab("me") : null,
+    onOpenMe: ui.v2 && caps().embedded && !caps().meTab ? () => onTab("me") : null,
     onClosed: () => refresh(),
   });
 });
@@ -875,6 +886,7 @@ async function refresh() {
   tellShell(state, memberId, code);
   tellShellSummary(state, memberId);
   if (levelAsked) showLevelIfAsked();
+  else if (pageAsked) openAskedPage();
   else celebrateLevelUp();
 }
 
@@ -1083,6 +1095,9 @@ async function boot() {
     onNavigate: (tab) => {
       // Not a tab: the shell is handing over a notification tap. See showLevelIfAsked.
       if (tab === "level") { levelAsked = true; showLevelIfAsked(); return; }
+      // Pause's Settings handing over to the page's own screens (7.9): the group, and an invite.
+      // Held until there is a group to show if the page has only just loaded.
+      if (tab === "group" || tab === "invite") { pageAsked = tab; openAskedPage(); return; }
       ui.tab = tab;
       ui.reordering = false;
       paint();

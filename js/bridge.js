@@ -170,6 +170,9 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate, on
         // fresh summary. Nothing that needs a person — a celebration, an update prompt — may
         // happen, and nothing may be marked as seen.
         headless: !!info.headless,
+        // The shell's third tab is this page's Me (7.9 and later). Before that, Me is reached from
+        // the menu and needs its own way back.
+        meTab: !!info.meTab,
         native: true,
       };
       // Not capabilities: what the phone is doing now. Read here for the same reason as above, or

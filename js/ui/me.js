@@ -30,6 +30,7 @@ function icon(kind, size = 20) {
   const shapes = {
     chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
     back: [["polyline", { points: "15 18 9 12 15 6" }]],
+    gear: [["circle", { cx: 12, cy: 12, r: 3 }], ["path", { d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" }]],
     menu: [["line", { x1: 4, y1: 7, x2: 20, y2: 7 }], ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }], ["line", { x1: 4, y1: 17, x2: 20, y2: 17 }]],
   }[kind] || [];
   for (const [tag, attrs] of shapes) {
@@ -83,12 +84,16 @@ export function meV2(ctx) {
     el("header.v2-top",
       // Inside Pause, Me is reached from the menu until 7.9 gives it the shell's Insights tab, so
       // it needs its own way back.
-      ctx.embedded && ctx.onTab
+      ctx.embedded && ctx.onTab && !ctx.meIsTab
         ? el("button.v2-top-back", { type: "button", onclick: () => ctx.onTab("today"), "aria-label": "Back to Today" }, icon("back", 24))
         : null,
       el("div.v2-top-text",
         el("h1.v2-top-title", "Me"),
         el("p.v2-top-sub", sinceLine(name, life.since, today))),
+      // Inside Pause, the gear opens the app's own Settings (7.9): Pause, notifications, group.
+      ctx.embedded && ctx.onOpenSettings
+        ? el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenSettings(), "aria-label": "Settings" }, icon("gear", 20))
+        : null,
       el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenHabits(), "aria-label": "Menu" }, icon("menu", 22)),
     ),
 
