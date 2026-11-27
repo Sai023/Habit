@@ -19,6 +19,10 @@ import assert from "node:assert/strict";
 import { replay, targetFor, addDays, TAPER_MISS_LIMIT } from "../js/habits.js";
 import { leaderboard } from "../js/score.js";
 import { dailyFacts } from "../js/dailyfacts.js";
+import { awards } from "../js/awards.js";
+import { lifetime } from "../js/levels.js";
+import { onGoalStreak } from "../js/summary.js";
+import { weeklyPoints, weekTile, phoneTile, runsGoing, recentPace } from "../js/me.js";
 import { ev, SOURCE, AT_LEAST, AT_MOST, AGGREGATE, METRIC, PERIOD } from "../js/schema.js";
 
 let passed = 0;
@@ -178,6 +182,39 @@ test("replay + leaderboard + dailyFacts over ~2 years × 5 members × 6 habits c
   // Repeat-read determinism at this same real scale, not just the small fixture above.
   const board2 = leaderboard(state, members, BASE_DAY, to, to);
   assert.deepEqual(board2, board, "leaderboard must give the same board for the same state and range, run twice");
+});
+
+/**
+ * Me (v2) walks a person's whole history on one paint: the case (every crossing since day one),
+ * the level, twelve weeks of points, the runs. Asked at two years, in the order a real session
+ * asks (the case after the weekly line, then the line again), and asked twice: the second read
+ * must match the first, and the whole paint must stay a paint, not a pause.
+ */
+test("Me's whole read at two years is quick, and the same when asked again in another order", () => {
+  const { events, days } = bigLog();
+  const state = replay(events);
+  const today = addDays(BASE_DAY, days - 1);
+  const read = () => ({
+    weeks: weeklyPoints(state, "m1", today, { weeks: 12, since: BASE_DAY }),
+    tile: weekTile(state, "m1", today),
+    phone: phoneTile(state, "m1", today),
+    runs: runsGoing(state, "m1", today),
+    pace: recentPace(state, "m1", today),
+    streak: onGoalStreak(state, "m1", today),
+    level: lifetime(state, "m1", today).level,
+    case: awards(state, "m1", today),
+  });
+  const t0 = Date.now();
+  const first = read();
+  const elapsed = Date.now() - t0;
+  // The case first this time, then the line — the order a person opening Awards from Me would ask.
+  const caseAgain = awards(state, "m1", today);
+  const second = read();
+  assert.ok(elapsed < 3000, `Me's read took ${elapsed}ms at two years — investigate before shipping`);
+  assert.deepEqual(caseAgain, first.case);
+  assert.deepEqual(second, first);
+  assert.equal(first.weeks.length, 12);
+  assert.ok(first.case.major.every((t) => t.last === null || t.last <= today));
 });
 
 // ---------------------------------------------------------------------------

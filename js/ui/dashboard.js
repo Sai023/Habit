@@ -26,6 +26,7 @@ import { todayModel, cardModel } from "../today.js";
 import { levelMark } from "./levelmark.js";
 import { todayV2, hasTodayV2 } from "./todayv2.js";
 import { boardV2 } from "./boardv2.js";
+import { meV2 } from "./me.js";
 import {
   AT_MOST, AGGREGATE, T, VISIBILITY, PERIOD, SOURCE, METRIC, PAUSE_METRICS, AUTOMATIC_SOURCES,
   isInterventionHabit,
@@ -44,20 +45,27 @@ const TABS = [
   { id: "today", label: "Today", glyph: "◉" },
   { id: "board", label: "Board", glyph: "♛" },
 ];
+// Me joins them in v2: the long view (level, awards, the weekly line). Inside Pause the shell's own
+// Insights tab becomes this route in 7.9; until then the menu reaches it.
+const TABS_V2 = [...TABS, { id: "me", label: "Me", glyph: "●" }];
 
 export function renderApp(root, ctx) {
   // The v2 Today, behind its switch (see flags.js), draws its own header. The Board keeps the
   // current one until Board v2, and so do the empty states, which have nothing to put in a dial.
-  const v2Today = !!ctx.v2 && ctx.tab !== "board" && hasTodayV2(ctx);
+  const v2Today = !!ctx.v2 && ctx.tab !== "board" && ctx.tab !== "me" && hasTodayV2(ctx);
   // The v2 Board is the week's race. Season standings and Awards keep the current views until
   // their own v2 homes exist (the Season sheet, and Me), reached from links at its foot.
   const v2Board = !!ctx.v2 && ctx.tab === "board" && ctx.state.members.size > 0
     && (!ctx.boardView || ctx.boardView === "week");
-  const v2 = v2Today || v2Board;
+  // Me is v2 only. Without the switch, or before there is a group to measure against, a stale
+  // ?tab=me falls back to Today rather than to a blank screen.
+  const v2Me = !!ctx.v2 && ctx.tab === "me" && ctx.state.members.size > 0 && ctx.state.members.has(ctx.me);
+  const v2 = v2Today || v2Board || v2Me;
   render(root,
     v2 ? null : header(ctx),
     el("main.main" + (v2 ? ".is-v2" : ""),
-      v2Board ? boardV2(ctx, { beacon: seasonBeacon(ctx), offBoard: offBoardNote(ctx) })
+      v2Me ? meV2(ctx)
+        : v2Board ? boardV2(ctx, { beacon: seasonBeacon(ctx), offBoard: offBoardNote(ctx) })
         : ctx.tab === "board" ? boardTab(ctx) : v2Today ? todayV2(ctx) : todayTab(ctx)),
     nav(ctx),
   );
@@ -1618,7 +1626,7 @@ function nav(ctx) {
   // Drawing a second one under it is the nested-navigation trap this merge exists to remove.
   if (ctx.embedded) return null;
   return el("nav.nav", { "aria-label": "Sections" },
-    TABS.map((t) => el("button.nav-btn", {
+    (ctx.v2 ? TABS_V2 : TABS).map((t) => el("button.nav-btn", {
       "aria-current": ctx.tab === t.id ? "page" : null,
       onclick: () => ctx.onTab(t.id),
     }, el("span.g", t.glyph), t.label)),

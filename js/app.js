@@ -89,7 +89,7 @@ function paint() {
     ...ctx, ...ui, now: Date.now(), embedded: caps().embedded,
     focusSettings: caps().focusSettings,
     manualSync: caps().manualSync,
-    onScoring, onWorkout, onChooseProgram, onLevel, onWeekRow,
+    onScoring, onWorkout, onChooseProgram, onLevel, onWeekRow, onAwards,
     syncing: ui.syncing,
     onTab, onStart, onFixSync, onEditHabit, onEditGoals, onOpenHabits, onLog, onSchedule, onSeasons, onHabitDetail,
     onOpenSettings, onOpenFocus, onBoardCategory, onBoardView, onSyncNow, onTravel,
@@ -345,11 +345,55 @@ const onSeasonSheet = guard("the season", async () => {
   });
 });
 
-/** Your level: where you stand, what the next one asks, and the titles. */
+/** Your level: where you stand, what the next one asks, and the titles. The v2 layer when v2 is on. */
 const onLevel = guard("level", async () => {
+  if (ui.v2) {
+    const { openLevelV2Sheet } = await import("./ui/awardsv2sheet.js");
+    openLevelV2Sheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
+    return;
+  }
   const { openLevelSheet } = await import("./ui/levelsheet.js");
   openLevelSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
 });
+
+/** The awards case (v2): the medal held now, the four streak medals, each habit's own four. */
+const onAwards = guard("awards", async () => {
+  const { openAwardsSheet } = await import("./ui/awardsv2sheet.js");
+  openAwardsSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
+});
+
+const AWARD_SEEN = (memberId) => "award-seen:" + memberId;
+function awardsSeen(memberId) {
+  try { return new Set(JSON.parse(localStorage.getItem(AWARD_SEEN(memberId)) || "[]")); } catch { return new Set(); }
+}
+function markAwardSeen(memberId, key) {
+  try {
+    const seen = [...awardsSeen(memberId), key].slice(-40);
+    localStorage.setItem(AWARD_SEEN(memberId), JSON.stringify(seen));
+  } catch { /* unavailable: it may show again, which is the lenient way to be wrong */ }
+}
+
+/**
+ * The v2 moments: a level reached, then a streak medal won, each once, on the first paint after
+ * the day that earned it closed. One at a time, and never over another sheet.
+ */
+async function celebrateV2() {
+  if (!ctx || ctx.demo || document.querySelector(".sheet-layer")) return;
+  const [{ lifetime }, { seenLevel, markSeen, levelUpDue }, { awards }, { dueAward, awardKey }, sheets] = await Promise.all([
+    import("./levels.js"), import("./ui/levelsheet.js"), import("./awards.js"), import("./awardsv2.js"), import("./ui/awardsv2sheet.js"),
+  ]);
+  const life = lifetime(ctx.state, ctx.me, ctx.today);
+  const from = seenLevel(ctx.me);
+  if (levelUpDue(ctx.me, life.level)) {
+    markSeen(ctx.me, life.level);
+    sheets.openLevelMoment(document.body, { level: life.level, from, onDone: () => celebrateV2().catch(() => {}) });
+    return;
+  }
+  const tier = dueAward(awards(ctx.state, ctx.me, ctx.today).major, ctx.today, awardsSeen(ctx.me));
+  if (!tier) return;
+  markAwardSeen(ctx.me, awardKey(tier));
+  sheets.openAwardMoment(document.body, { tier, onSeeAll: () => onAwards(), onDone: () => {} });
+}
 
 /**
  * A level reached overnight is celebrated on the first paint that sees it — once, and never over
@@ -361,6 +405,10 @@ const onLevel = guard("level", async () => {
  */
 async function celebrateLevelUp() {
   if (!ctx || ctx.demo || onboarding || caps().headless || document.querySelector(".sheet-layer")) return;
+  if (ui.v2) {
+    try { await celebrateV2(); } catch (err) { console.warn("[moment]", err); }
+    return;
+  }
   try {
     const [{ lifetime }, { levelUpDue, openLevelSheet }] = await Promise.all([
       import("./levels.js"), import("./ui/levelsheet.js"),
@@ -388,6 +436,15 @@ async function showLevelIfAsked() {
   if (document.querySelector(".sheet-layer")) return; // another sheet is up; try again next paint
   levelAsked = false;
   try {
+    if (ui.v2) {
+      const [{ lifetime }, { markSeen }, { openLevelMoment }] = await Promise.all([
+        import("./levels.js"), import("./ui/levelsheet.js"), import("./ui/awardsv2sheet.js"),
+      ]);
+      const level = lifetime(ctx.state, ctx.me, ctx.today).level;
+      markSeen(ctx.me, level);
+      openLevelMoment(document.body, { level, from: level - 1, onDone: () => {} });
+      return;
+    }
     const { openLevelSheet } = await import("./ui/levelsheet.js");
     openLevelSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, celebrate: true, onDone: () => {} });
   } catch (err) {
@@ -484,6 +541,8 @@ const onOpenHabits = guard("menu", async () => {
     onMergeMember,
     v2On: ui.v2,
     onToggleV2,
+    // Inside Pause the shell draws the tabs, and Me is not one of them until 7.9.
+    onOpenMe: ui.v2 && caps().embedded ? () => onTab("me") : null,
     onClosed: () => refresh(),
   });
 });

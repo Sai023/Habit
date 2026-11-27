@@ -35,6 +35,9 @@ const MAX_DAYS = 400;
  */
 export function majorAwards(state, me, today) {
   const counts = new Map(TIERS.map((t) => [t.at, 0]));
+  // The day each tier was last crossed, so the moment that celebrates it can fire once, the
+  // morning after, and know which crossing it was for.
+  const lastDay = new Map();
 
   let day = earliestDay(state, today);
   let run = 0;
@@ -47,13 +50,14 @@ export function majorAwards(state, me, today) {
     // middle of a streak is not a failure, and the streak walk agrees.
     if (won === null) { day = addDays(day, 1); continue; }
     run = won ? run + 1 : 0;
-    if (counts.has(run)) counts.set(run, counts.get(run) + 1);
+    if (counts.has(run)) { counts.set(run, counts.get(run) + 1); lastDay.set(run, day); }
     day = addDays(day, 1);
   }
 
   return TIERS.map((tier) => ({
     ...tier,
     times: counts.get(tier.at) || 0,
+    last: lastDay.get(tier.at) || null,
   }));
 }
 
@@ -117,17 +121,32 @@ export function habitAwards(state, me, today) {
   });
 }
 
-/** The whole case, in one call, because the sheet wants both halves together. */
+/**
+ * The whole case, in one call, because the sheet wants both halves together.
+ *
+ * Cached per replayed state, as lifetime() is: Me draws it on every paint and the morning check
+ * asks again, and the store hands out the same state object until a new event lands, so only a new
+ * event pays for another walk (about 30ms at two years on a laptop; several times that on a phone).
+ * Callers read the result and never change it.
+ */
 export function awards(state, me, today) {
+  let perState = CACHE.get(state);
+  if (!perState) { perState = new Map(); CACHE.set(state, perState); }
+  const key = me + "|" + today;
+  if (perState.has(key)) return perState.get(key);
   const major = majorAwards(state, me, today);
   const habits = habitAwards(state, me, today);
-  return {
+  const out = {
     major,
     habits,
     earned: major.reduce((n, t) => n + t.times, 0)
       + habits.reduce((n, h) => n + h.levels.reduce((m, l) => m + l.times, 0), 0),
   };
+  perState.set(key, out);
+  return out;
 }
+
+const CACHE = new WeakMap();
 
 /** The first day worth asking about: the oldest habit, floored at the walk horizon. */
 function earliestDay(state, today) {

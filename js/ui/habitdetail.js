@@ -50,6 +50,8 @@ import { categoryFor } from "../score.js";
 import { pendingGoal } from "../edits.js";
 import { habitSub, habitPills, lastEntryAt, lockedApps, coachLine } from "../habitlayer.js";
 import { layerHeader } from "./layer.js";
+import { medal } from "./medal.js";
+import { emblemFor, STREAK_MATERIALS } from "../awardsv2.js";
 import * as fmt from "./format.js";
 
 /** What one period is called, in full, for the row under the chart. */
@@ -512,6 +514,28 @@ export function openHabitDetail(host, {
     const level = habitLevel(run.best, habit.period);
     const next = tiers.find((t) => run.current < t.at);
     const nextIdx = next ? tiers.indexOf(next) : -1;
+
+    // v2: the struck medals in this habit's emblem, the next one a socket with its progress ring.
+    if (v2) {
+      const emblem = emblemFor(habit);
+      return el("div.hd-ladder.is-v2",
+        el("div.v2-sec-head", el("b", "Badges for this habit"),
+          el("span", next ? run.current + " / " + next.at + " to " + next.span : "all four won")),
+        el("div.v2-ladder", tiers.map((t, i) => {
+          const kind = i === nextIdx ? "next" : i < level ? "won" : "locked";
+          const what = t.at + " " + label + (t.at === 1 ? "" : "s");
+          // Won before (by the best run) stays struck even while the current run is earning it again.
+          const struck = i < level ? STREAK_MATERIALS[i] : null;
+          return el("div.v2-ladder-cell.is-" + kind,
+            medal(struck, {
+              size: 56, emblem, frac: kind === "next" ? Math.min(1, run.current / t.at) : null,
+              label: what + (kind === "next" ? ", " + run.current + " so far" : "") + (struck ? ", won" : kind === "next" ? "" : ", not won yet"),
+            }),
+            el("b", what),
+            el("span", t.span));
+        })),
+      );
+    }
 
     return el("div.hd-ladder",
       el("h2.sec-title", "Badges for this habit"),

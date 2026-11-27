@@ -43,7 +43,7 @@ export function openHabitsSheet(
   host,
   {
     state, me, today, onEditHabit, onEditGoals, onOpenSettings, onInvite,
-    onMergeMember, embedded = false, onClosed, v2On = false, onToggleV2 = null,
+    onMergeMember, embedded = false, onClosed, v2On = false, onToggleV2 = null, onOpenMe = null,
   },
 ) {
   const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); } });
@@ -120,6 +120,10 @@ export function openHabitsSheet(
       onToggleV2
         ? el("button.link", { onclick: () => handOffTo(() => onToggleV2(!v2On)) },
             v2On ? "Back to the current Today" : "Try the new Today (preview) →")
+        : null,
+      // Me, while Pause's own tabs do not have it yet (7.9 turns Insights into this).
+      onOpenMe
+        ? el("button.link", { onclick: () => handOffTo(() => onOpenMe()) }, "Me: level and awards (preview) →")
         : null,
     ];
   }
