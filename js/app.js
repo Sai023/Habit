@@ -644,7 +644,7 @@ const onHabitDetail = guard("habit detail", async (habitId) => {
     state: ctx.state, habit, me: ctx.me, today: ctx.today,
     onLog, onEdit: onEditHabit, onGoals: onEditGoals,
     // The Workouts habit's detail carries the program: today's session, and the log under a button.
-    onWorkout: isDemo ? null : onWorkout, onChooseProgram: isDemo ? null : onChooseProgram,
+    onWorkout: isDemo ? null : onWorkout, onChooseProgram: isDemo ? null : onChooseProgram, onHistory,
     onOpenWorkout,
     // The v2 layer, with the phone's own minutes for the screen-time habit (local, never logged).
     v2: ui.v2, phoneToday: shellToday().phoneToday, now: Date.now(),

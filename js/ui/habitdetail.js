@@ -45,6 +45,7 @@ import { sourceFor, isTracking, HIT, MISS, NO_DATA, EXEMPT, windowOn } from "../
 import { programFor, planFor, sessionsOf, workoutLog } from "../workout.js";
 import { historyList } from "./workouthistory.js";
 import { draftsInProgress } from "./workoutdraft.js";
+import { programCard } from "../workoutv2.js";
 import { AT_MOST, AGGREGATE, METRIC, PERIOD, AUTOMATIC_SOURCES } from "../schema.js";
 import { categoryFor } from "../score.js";
 import { pendingGoal } from "../edits.js";
@@ -105,7 +106,7 @@ function barTone(e) {
 }
 
 export function openHabitDetail(host, {
-  state, habit, me, today, onLog, onEdit, onGoals = null, onDone, onWorkout, onChooseProgram, onOpenWorkout = null,
+  state, habit, me, today, onLog, onEdit, onGoals = null, onDone, onWorkout, onChooseProgram, onOpenWorkout = null, onHistory = null,
   // The v2 layer: the same screen in the layered frame, plus a header line, timestamped pills and,
   // for screen time, today's budget and the apps behind it from this phone. See habitlayer.js.
   v2 = false, phoneToday = null, onOpenFocus = null, now = Date.now(),
@@ -707,6 +708,40 @@ export function openHabitDetail(host, {
     );
   }
 
+  /**
+   * v2: the program lives on the Workouts layer (today's session, every session, the records, the
+   * log, changing it), so here it is one card that says what is waiting there and a way in.
+   */
+  function programV2() {
+    if (habit.metric !== METRIC.SESSIONS) return null;
+    const program = programFor(state, me);
+    if (!program) {
+      return onChooseProgram
+        ? el("div.wo-today",
+            el("span.wo-eyebrow", "Program"),
+            el("b.wo-today-name", "None followed yet"),
+            el("span.wo-today-sub", "Follow one and today's session shows here, with every set you bank kept."),
+            el("button.v2-cta.is-block", { type: "button", onclick: () => { sheet.close(); onChooseProgram(); } }, "Follow a program"))
+        : null;
+    }
+    const open = draftsInProgress(program, sessionsOf(program).map((x) => x.session), today);
+    const card = programCard(program, planFor(program, today), open);
+    const done = workoutLog(state, me, today).length;
+    return [
+      el("div.wo-today",
+        el("span.wo-eyebrow", card.eyebrow),
+        el("b.wo-today-name", card.title),
+        el("span.wo-today-sub", card.sub),
+        onWorkout
+          ? el("button.v2-cta.is-block", { type: "button", onclick: () => { sheet.close(); onWorkout(); } }, card.button)
+          : null),
+      // Stacked over this page, so closing the log lands back here.
+      done && onHistory
+        ? el("button.v2-link", { type: "button", onclick: () => onHistory() }, "Every workout · " + done)
+        : null,
+    ];
+  }
+
   /** The v2 layer: one frame, the chart first, the record under it, then badges and the group. */
   function v2Paint() {
     const pending = pendingGoal(state, habit, me, today);
@@ -731,7 +766,7 @@ export function openHabitDetail(host, {
               el("span.hd-flag-k", WEEKDAY_FULL[worst.index] + "s are hardest"),
               el("span", "met " + Math.round(worst.rate * 100) + "%, against " + Math.round(worst.restRate * 100) + "% on the rest"))
           : null,
-        programSection(),
+        programV2(),
         ladder(),
         group(),
         el("div.v2-actions",

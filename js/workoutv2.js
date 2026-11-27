@@ -108,6 +108,30 @@ export function todaySub(state, me, session, today) {
   return session.exercises.length + " exercises · " + (last ? "prefilled from " + shortDay(last.day) : "first time through");
 }
 
+/**
+ * The Workouts habit page's way into the program: what is waiting there today. A session left half
+ * done comes first, because that is what somebody opening this page is most likely looking for.
+ */
+export function programCard(program, plan, open = []) {
+  if (open.length) {
+    const { session, at } = open[0];
+    return {
+      eyebrow: program.name,
+      title: session.name + ", half done",
+      sub: (at.of ? at.done + " of " + at.of + " sets" : at.done + " rounds")
+        + (open.length > 1 ? " · and " + (open.length - 1) + " more" : ""),
+      button: "Resume in Workouts",
+    };
+  }
+  if (plan && plan.session) {
+    return { eyebrow: program.name, title: plan.session.name, sub: "Today's session", button: "Open Workouts" };
+  }
+  return {
+    eyebrow: program.name, title: (plan && plan.rest) || "Rest day",
+    sub: "Any session counts on the day you do it", button: "Open Workouts",
+  };
+}
+
 /** What the record adds up to, as a few figures. Only the kinds of work this program has. */
 export function trainingStats(ins) {
   if (!ins || !ins.sessions) return [];

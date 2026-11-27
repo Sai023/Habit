@@ -6,7 +6,7 @@ import { METRIC, AT_LEAST, AT_MOST, PERIOD } from "../js/schema.js";
 import { PROGRAMS } from "../js/programs.js";
 import { aimLabel, oftenLabel, startingLabel, countsUnder, daysNote } from "../js/editorv2.js";
 import { nextSet, canSkip, sessionSub, setName, unitWords, amount, lastTimeLine, exerciseRows, setToOpen } from "../js/sessionv2.js";
-import { trainingStats, trainingNotes, trainingHint } from "../js/workoutv2.js";
+import { trainingStats, trainingNotes, trainingHint, programCard } from "../js/workoutv2.js";
 
 let passed = 0;
 const failures = [];
@@ -196,6 +196,19 @@ test("training: a hint while there is too little to go on", () => {
   assert.equal(trainingHint({ sessions: 1 }), "Patterns show up after 3 sessions.");
   assert.equal(trainingHint(INS), null);
   assert.equal(trainingHint({ sessions: 0 }), null);
+});
+
+test("habit page: what is waiting on the Workouts layer, a half-done session first", () => {
+  const program = PROGRAMS["match-fit"];
+  const push = program.sessions["push-core"];
+  assert.equal(programCard(program, { session: push }).title, push.name);
+  assert.equal(programCard(program, { session: push }).button, "Open Workouts");
+  assert.equal(programCard(program, { rest: "Tennis" }).title, "Tennis");
+  assert.equal(programCard(program, null).title, "Rest day");
+  const half = programCard(program, { rest: "Tennis" }, [{ session: push, at: { done: 4, of: 15 } }, { session: push, at: { done: 2, of: 9 } }]);
+  assert.equal(half.title, push.name + ", half done");
+  assert.equal(half.sub, "4 of 15 sets · and 1 more");
+  assert.equal(half.button, "Resume in Workouts");
 });
 
 if (failures.length) {
