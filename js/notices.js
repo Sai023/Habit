@@ -87,6 +87,8 @@ export function noticesFor(state, memberId, today, streak, others = []) {
     out.push({
       id: "milestone|" + other.memberId + "|" + other.streak + "|" + today,
       kind: "milestone",
+      // About somebody else: the shell's "Group moments" switch decides whether it is posted.
+      group: true,
       title: who + " hit " + other.streak + " days" + (tier ? " · " + tier.name : ""),
       // Their achievement, then where the reader stands — because this is a group tracker and the
       // second half is what makes the first half land. Only when the reader has a run of their own:

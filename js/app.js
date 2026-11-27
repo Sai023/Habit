@@ -553,6 +553,8 @@ function onToggleV2(on) {
   ui.reordering = false;
   try { localStorage.setItem(V2_KEY, ui.v2 ? "1" : "0"); } catch { /* this session only */ }
   paint();
+  // The shell's third tab follows this switch (Insights, or Me), so it hears about it now.
+  if (ctx && !ctx.demo) tellShellSummary(ctx.state, ctx.me);
 }
 
 /** The v2 Board's layer for one other person: you against them, habit by habit. */
@@ -864,6 +866,11 @@ async function refresh() {
   const state = await getState();
   ctx = { state, events: await db.allEvents(), me: memberId, today: todayKey(state), demo: false };
   paint();
+  if (budgetWaiting != null) {
+    const minutes = budgetWaiting;
+    budgetWaiting = null;
+    saveBudget(minutes).catch((err) => console.warn("[budget]", err));
+  }
   clock.schedule();
   tellShell(state, memberId, code);
   tellShellSummary(state, memberId);
@@ -880,13 +887,32 @@ let lastSummary = "";
  * without this app running at all, so the last thing it was told has to be the truth as of the
  * last time anybody looked. Guarded by a signature, because a repaint is not news.
  */
+/**
+ * Pause's settings set a new daily budget. It is the Locked apps goal, so it is saved as one —
+ * carrying the reminder and sharing choices of the last goal (budget.js) — and the refresh sends
+ * the shell a summary with the new number. Nothing in the demo, and nothing without the habit.
+ */
+let budgetWaiting = null;
+async function saveBudget(minutes) {
+  // The shell hands a budget over as soon as the page can hear, which can be before the group has
+  // loaded. Held until the first refresh has a state to write it against.
+  if (!ctx) { budgetWaiting = minutes; return; }
+  if (ctx.demo) return;
+  const [{ budgetGoal }, { setGoals }] = await Promise.all([import("./budget.js"), import("./store.js")]);
+  const entry = budgetGoal(ctx.state, ctx.me, ctx.today, minutes);
+  if (!entry) return;
+  await setGoals([entry]);
+  await refresh();
+}
+
 async function tellShellSummary(state, memberId) {
   if (!isNative()) return;
   try {
     const [{ buildSummary, summarySignature }, { setSummary }] = await Promise.all([
       import("./summary.js"), import("./bridge.js"),
     ]);
-    const summary = buildSummary(state, memberId, todayKey(state));
+    // Whether this page is showing the v2 screens, so the shell can make its third tab Me.
+    const summary = { ...buildSummary(state, memberId, todayKey(state)), v2: !!ui.v2 };
     const signature = summarySignature(summary);
     if (signature === lastSummary) return;
     lastSummary = signature;
@@ -1053,6 +1079,7 @@ async function boot() {
   installBridge({
     onData: () => { if (!isDemo) refresh(); },
     onReady: (setup) => { handover = setup; applyEmbedded(); announce(); },
+    onSetBudget: (minutes) => { saveBudget(minutes).catch((err) => console.warn("[budget]", err)); },
     onNavigate: (tab) => {
       // Not a tab: the shell is handing over a notification tap. See showLevelIfAsked.
       if (tab === "level") { levelAsked = true; showLevelIfAsked(); return; }

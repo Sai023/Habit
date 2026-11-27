@@ -25,6 +25,7 @@ import { AT_MOST, PERIOD, AUTOMATIC_SOURCES } from "./schema.js";
 import { programFor, workoutInsights, workoutLog, MIN_INSIGHT_SESSIONS } from "./workout.js";
 import { vitalsInsights } from "./vitals.js";
 import { pendingGoal } from "./edits.js";
+import { pauseBudget } from "./budget.js";
 import { lifetime, titleBand, LEVEL_MAX } from "./levels.js";
 import { factsAbout } from "./facts.js";
 import * as fmt from "./ui/format.js";
@@ -217,6 +218,9 @@ export function buildSummary(state, me, today, memberIds = null) {
     training: trainingSummary(state, me, today),
     // Lifetime XP and the level it has reached, for the Insights header. See levels.js.
     lifetime: lifetimeSummary(state, me, today),
+    // Pause's one daily budget, which is this person's Locked apps goal (see budget.js). Null
+    // without a tracked daily screen-time habit, when the phone keeps a budget of its own.
+    pauseBudget: pauseBudget(state, me, today),
     board: mine
       ? {
           rank: mine.rank,

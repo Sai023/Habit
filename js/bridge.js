@@ -84,6 +84,7 @@ let onSyncResult = null;
 let onChange = () => {};
 let onReady = () => {};
 let onNavigate = () => {};
+let onSetBudget = () => {};
 
 /**
  * Run [fn] whenever the app is brought back to the front. Returns an unsubscribe.
@@ -130,11 +131,12 @@ export function shellViewportHeight() {
   return shellViewport;
 }
 
-export function installBridge({ onData, onReady: ready, onNavigate: navigate } = {}) {
+export function installBridge({ onData, onReady: ready, onNavigate: navigate, onSetBudget: setBudget } = {}) {
   if (typeof window === "undefined") return;
   onChange = onData || (() => {});
   onReady = ready || (() => {});
   onNavigate = navigate || (() => {});
+  onSetBudget = setBudget || (() => {});
 
   window.HabitBridge = {
     /**
@@ -192,6 +194,15 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate } =
     onNavigate(json) {
       const to = safeParse(json) || {};
       if (to.tab) onNavigate(to.tab);
+    },
+
+    /**
+     * Pause's settings changed the daily budget: { minutes }. It is the Locked apps goal, so the
+     * page writes it the way My goal does (see budget.js) and the next summary carries it back.
+     */
+    onSetBudget(json) {
+      const { minutes } = safeParse(json) || {};
+      if (Number.isFinite(Number(minutes))) onSetBudget(Number(minutes));
     },
 
     /** A batch of readings: { source, samples: [{ metric, start, end, value, externalId }] }. */
