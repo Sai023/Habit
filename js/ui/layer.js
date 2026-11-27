@@ -10,7 +10,7 @@ import { el } from "../dom.js";
 const SVG = "http://www.w3.org/2000/svg";
 
 /** The close cross, built as elements rather than markup, so nothing here touches innerHTML. */
-function closeIcon() {
+export function closeIcon() {
   const svg = document.createElementNS(SVG, "svg");
   for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "aria-hidden": "true" })) {
     svg.setAttribute(k, String(v));

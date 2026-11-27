@@ -6,12 +6,13 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { chooseProgram } from "../store.js";
 import { PROGRAM_LIST } from "../programs.js";
 import { programFor } from "../workout.js";
 
-export function openProgramSheet(host, { state, me, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openProgramSheet(host, { state, me, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
   const current = programFor(state, me);
   let busy = false;
 
@@ -41,12 +42,17 @@ export function openProgramSheet(host, { state, me, onDone }) {
   }
 
   function paint() {
+    const about = "Every set you bank is kept, and finishing a session counts as a workout on the board.";
     sheet.paint(
-      el("div.form",
-        el("div.sheet-head", el("span.sheet-title", "Your program")),
-        el("p.sheet-now",
-          "Today's session shows on the Workouts card, and every set you bank is kept. Finishing a "
-          + "session counts as a workout on the board."),
+      el("div.form" + (v2 ? ".v2g.prog-v2" : ""),
+        v2
+          ? layerHeader({ title: "Your program", sub: about, onClose: () => sheet.close(), grabber: false })
+          : [
+              el("div.sheet-head", el("span.sheet-title", "Your program")),
+              el("p.sheet-now",
+                "Today's session shows on the Workouts card, and every set you bank is kept. Finishing a "
+                + "session counts as a workout on the board."),
+            ],
 
         el("div.prog-list", PROGRAM_LIST.map((p) => el(
           "button.prog" + (current && current.id === p.id ? ".is-on" : ""),
@@ -57,9 +63,9 @@ export function openProgramSheet(host, { state, me, onDone }) {
         ))),
 
         current
-          ? el("button.link.danger", { onclick: () => pick(null), disabled: busy }, "Stop following a program")
+          ? el(v2 ? "button.v2-link.is-danger" : "button.link.danger", { onclick: () => pick(null), disabled: busy }, "Stop following a program")
           : null,
-        el("button.ghost", { onclick: () => sheet.close() }, "Cancel"),
+        v2 ? null : el("button.ghost", { onclick: () => sheet.close() }, "Cancel"),
       ),
     );
   }

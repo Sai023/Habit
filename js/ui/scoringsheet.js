@@ -28,6 +28,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import {
   dayScore, CATEGORY_WEIGHT, CATEGORY_LABEL, CATEGORY_ICON, CATEGORY_ORDER, BONUS_CAP,
 } from "../score.js";
@@ -48,8 +49,8 @@ function monthSpan(state) {
   return "\u2014 from the " + ordinal(every) + " to the " + ordinal(every - 1) + " \u2014";
 }
 
-export function openScoringSheet(host, { state, me, today, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openScoringSheet(host, { state, me, today, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
 
   // Their own day, so the example is theirs. Falls back to the plain rule if there is nothing to
   // score yet — a worked example with no numbers in it is worse than no worked example.
@@ -65,8 +66,10 @@ export function openScoringSheet(host, { state, me, today, onDone }) {
   const total = CATEGORY_ORDER.reduce((sum, c) => sum + CATEGORY_WEIGHT[c], 0);
 
   sheet.paint(
-    el("div.form.scoring",
-      el("div.sheet-head", el("span.sheet-title", "How scoring works")),
+    el("div.form.scoring" + (v2 ? ".v2g" : ""),
+      v2
+        ? layerHeader({ title: "How scoring works", sub: "Six answers, in the order people ask them", onClose: () => sheet.close(), grabber: false })
+        : el("div.sheet-head", el("span.sheet-title", "How scoring works")),
 
       // ---- 1. the anchor -------------------------------------------------
       el("h2.sec-title", "A day is worth 100 " + XP),
@@ -80,7 +83,7 @@ export function openScoringSheet(host, { state, me, today, onDone }) {
       }))),
       el("div.scoring-keys", CATEGORY_ORDER.map((c) => el("span.scoring-key",
         el("i.scoring-dot.seg-" + c),
-        CATEGORY_ICON[c] + " " + CATEGORY_LABEL[c],
+        (v2 ? "" : CATEGORY_ICON[c] + " ") + CATEGORY_LABEL[c],
         el("b", " " + CATEGORY_WEIGHT[c]),
       ))),
 

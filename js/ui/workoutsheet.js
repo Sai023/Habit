@@ -40,8 +40,9 @@ import {
 import * as fmt from "./format.js";
 import { keepScreenOn } from "../bridge.js";
 import { loadDraft, saveDraft, clearDraft, draftProgress, draftsInProgress } from "./workoutdraft.js";
-import { layerHeader } from "./layer.js";
-import { weekStrip, paceLine, hubSub, weeklyTarget, scheduleRows, doneThisWeek, todaySub, bestLines } from "../workoutv2.js";
+import { layerHeader, closeIcon } from "./layer.js";
+import { nextSet, canSkip, sessionSub, setName, unitWords, amount, lastTimeLine, exerciseRows, setToOpen } from "../sessionv2.js";
+import { weekStrip, paceLine, hubSub, weeklyTarget, scheduleRows, doneThisWeek, todaySub, bestLines, trainingStats, trainingNotes, trainingHint } from "../workoutv2.js";
 import { sourceFor } from "../habits.js";
 
 /** " reps", "s", " taps" — the unit as it follows a number. */
@@ -133,9 +134,23 @@ function buzz(pattern) {
  * day it was actually done.
  */
 export function openWorkoutSheet(host, { state, program, me, today, onDone, onChooseProgram, onHistory = null, v2 = false, habit = null }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
-  if (v2) hubV2(sheet, { state, program, me, today, onChooseProgram, onHistory, habit });
-  else hub(sheet, { state, program, me, today, onChooseProgram });
+  // Whatever screen is on the sheet owns its clocks. Closing the sheet by any route (a button, the
+  // backdrop, the phone's Back) stops them, so nothing buzzes or holds the screen awake after.
+  let leaving = null;
+  const onLeave = (stopClocks) => { leaving = stopClocks; };
+  const sheet = openSheet(host, {
+    onClose: () => { if (leaving) leaving(); if (onDone) onDone(); },
+    variant: v2 ? "v2" : null,
+  });
+  if (v2) hubV2(sheet, { state, program, me, today, onChooseProgram, onHistory, habit, v2: true, onLeave });
+  else hub(sheet, { state, program, me, today, onChooseProgram, onLeave });
+}
+
+/** The top of a v2 session screen: leave on the left, then what you are in and how far. */
+function sessionTop(title, sub, onLeaveTap) {
+  return el("div.ses-top",
+    el("button.v2-close", { type: "button", "aria-label": "Leave the session. What you have done is kept.", onclick: onLeaveTap }, closeIcon()),
+    el("div.ses-top-text", el("h2.ses-title", title), el("p.ses-sub", sub)));
 }
 
 /**
@@ -155,6 +170,9 @@ function hubV2(sheet, ctx) {
   const drafts = draftsInProgress(program, sessions, today);
   const rows = scheduleRows(program, today, doneThisWeek(state, me, today));
   const bests = bestLines(recordList(personalBests(state, me, program)), 3);
+  const insights = workoutInsights(state, me, program, today);
+  const stats = trainingStats(insights);
+  const notes = trainingNotes(insights);
 
   function start(session) {
     const args = { ...ctx, session, back: () => hubV2(sheet, ctx) };
@@ -202,6 +220,17 @@ function hubV2(sheet, ctx) {
             el("div.wo-rows", bests.map((b) => el("div.wo-row",
               el("span.wo-row-name", b.name),
               el("span.wo-row-note", el("b", b.value), " · " + b.when)))),
+          ]
+        : null,
+
+      stats.length
+        ? [
+            el("div.v2-sec-head", el("b", "Your training"), el("span", "on " + program.name)),
+            el("div.wo-tstats", stats.map((t) => el("div.wo-tstat", el("b", t.value), el("span", t.label)))),
+            notes.length
+              ? el("div.wo-rows", notes.map((n) => el("div.wo-note", el("span", n.label), el("p", n.text))))
+              : null,
+            trainingHint(insights) ? el("p.v2-note", trainingHint(insights)) : null,
           ]
         : null,
 
@@ -424,7 +453,7 @@ function hub(sheet, ctx) {
 // Sets and circuits
 // ---------------------------------------------------------------------------
 
-function setsSession(sheet, { state, program, session, me, today, finisherOf = null, onFinished = null, historyId = null, back = null }) {
+function setsSession(sheet, { state, program, session, me, today, finisherOf = null, onFinished = null, historyId = null, back = null, v2 = false, onLeave = () => {} }) {
   // A finisher's sets are stored inside the rope day's event, so last time is looked up under the
   // rope's id rather than the finisher's own.
   const previous = lastSession(state, me, historyId || session.id, today);
@@ -442,7 +471,9 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
   let startedAt = (saved && Number.isFinite(saved.startedAt)) ? saved.startedAt : null;
   let live = !!(saved && saved.live) || !!finisherOf || Object.keys(draft).length > 0;
   if (live && startedAt === null) startedAt = Date.now();
-  // Which set is active: the first unbanked one, in order.
+  // Exercises passed over with "Skip" (v2). Kept in the draft, so reopening keeps them passed over.
+  const skipped = new Set(Array.isArray(saved && saved.skipped) ? saved.skipped : []);
+  // Which set is active: the next unbanked one, exercise by exercise, or round by round in a circuit.
   let active = firstOpen();
   // The number in the active set's stepper. Starts on the prefill.
   let value = active ? prefill(exercises[active.ex], previous, active.set) : 0;
@@ -464,17 +495,11 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
   let just = null;       // { ex, set, pb: bool }
 
   function firstOpen() {
-    for (let i = 0; i < exercises.length; i += 1) {
-      const banked = draft[exercises[i].id] || [];
-      for (let s = 0; s < exercises[i].sets; s += 1) {
-        if (!Number.isFinite(banked[s])) return { ex: i, set: s };
-      }
-    }
-    return null;
+    return nextSet(exercises, draft, { circuit: isCircuit, skipped });
   }
 
   function persist() {
-    saveDraft({ programId: program.id, sessionId: session.id, day: today, draft, at: draftAt, from: draftFrom, startedAt, live });
+    saveDraft({ programId: program.id, sessionId: session.id, day: today, draft, at: draftAt, from: draftFrom, startedAt, live, skipped: [...skipped] });
   }
 
   /** Go: the workout begins now, the first set with it, and the screen stays on. */
@@ -504,6 +529,8 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
   function focus(ex, set) {
     just = null;
     if (hold) cancelHold();
+    // Picked by hand is no longer skipped.
+    if (skipped.delete(exercises[ex].id)) persist();
     active = { ex, set };
     const banked = draft[exercises[ex].id] || [];
     value = Number.isFinite(banked[set]) ? banked[set] : prefill(exercises[ex], previous, set);
@@ -532,7 +559,8 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     buzz(pb ? [40, 30, 40, 30, 120] : 20);
     // Move on, and start the clock. Between sets of one exercise the rest is the session's; a
     // circuit rests only between ROUNDS, which is the same "set index" across every exercise.
-    const next = firstOpen();
+    // The old screen goes back to the first open set; v2 carries on from the one just done.
+    const next = v2 ? nextSet(exercises, draft, { circuit: isCircuit, skipped, after: active }) : firstOpen();
     const roundEnded = isCircuit && (!next || next.set !== active.set);
     const startClock = isCircuit ? roundEnded : true;
     active = next;
@@ -540,6 +568,20 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     if (startClock && active) startRest(session.restSeconds || 60);
     // A circuit moves straight to the next exercise: its work begins now.
     else if (active) startSet(Date.now());
+    paint();
+  }
+
+  /** v2: pass over the exercise on screen. It comes back once everything else is done. */
+  function skipExercise() {
+    if (!active) return;
+    if (hold) cancelHold();
+    stopRest();
+    just = null;
+    skipped.add(exercises[active.ex].id);
+    active = nextSet(exercises, draft, { circuit: isCircuit, skipped, after: active });
+    value = active ? prefill(exercises[active.ex], previous, active.set) : 0;
+    if (live && active && startedActive() === null) startSet(Date.now());
+    persist();
     paint();
   }
 
@@ -623,6 +665,8 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     const from = startedActive();
     const clockEl = document.querySelector(".wo-work-clock");
     if (clockEl && from !== null && !rest) clockEl.textContent = clock((Date.now() - from) / 1000);
+    const subEl = v2 ? document.querySelector(".ses-sub") : null;
+    if (subEl) subEl.textContent = headerSub();
   }, 1000);
 
   /** The two things that move during a rest, moved without touching anything else. */
@@ -633,6 +677,16 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     const barEl = document.querySelector(".wo-rest-bar > i");
     if (clockEl) clockEl.textContent = clock(left);
     if (barEl) barEl.style.width = Math.max(0, Math.min(100, (left / rest.total) * 100)) + "%";
+    const ringEl = document.querySelector(".ses-ring");
+    if (ringEl) ringEl.style.setProperty("--p", String(restShare()));
+  }
+  /** How much of the rest is left, 0 to 1, for the ring. */
+  function restShare() {
+    return rest ? Math.max(0, Math.min(1, (rest.until - Date.now()) / 1000 / rest.total)) : 0;
+  }
+  function headerSub() {
+    return (finisherOf ? finisherOf + " · " : "")
+      + sessionSub({ exercises, active, circuit: isCircuit, live, startedAt });
   }
   function stopRest() {
     if (restTimer) clearInterval(restTimer);
@@ -648,6 +702,7 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     workTimer = null;
     keepScreenOn(false);
   };
+  onLeave(stopAllClocks);
 
   async function finish() {
     if (busy) return;
@@ -656,7 +711,7 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
       const ok = await confirmSheet(document.body, {
         title: "Finish with " + done.done + " of " + done.of + " sets?",
         body: "It still counts as a workout. The sets you skipped just won't be in the history.",
-        confirmLabel: "Finish", cancelLabel: "Keep going",
+        confirmLabel: "Finish", cancelLabel: "Keep going", v2,
       });
       if (!ok) return;
     }
@@ -806,7 +861,147 @@ function setsSession(sheet, { state, program, session, me, today, finisherOf = n
     );
   }
 
+  /** One set of the exercise on screen that is not the one being done: banked, or still to come. */
+  function setRowV2(ex, i, s) {
+    const banked = draft[ex.id] || [];
+    const done = Number.isFinite(banked[s]);
+    const n = done ? banked[s] : prefill(ex, previous, s);
+    const best = done && beatsBest(pbs, ex.id, banked[s]);
+    return el("button.ses-set" + (done ? ".is-done" : ""), {
+      type: "button", onclick: () => focus(i, s),
+      "aria-label": setName(s, isCircuit) + (done ? ", done, " : ", planned, ") + amount(ex, n) + (best ? ", a personal best" : ""),
+    },
+      el("span.ses-set-n", setName(s, isCircuit)),
+      el("span.ses-set-v", amount(ex, n)),
+      best ? el("span.ses-set-pb", "Best") : null,
+      done ? el("span.ses-set-tick", { "aria-hidden": "true" }, "✓") : null,
+    );
+  }
+
+  /** The set being done, made big: what it was last time, the number, and its clock. */
+  function nowCardV2(ex) {
+    const step = ex.seconds ? 5 : 1;
+    const lastTime = previous && previous.exercises.find((e) => e.id === ex.id);
+    const best = pbs.get(ex.id) ? pbs.get(ex.id).set.value : null;
+    if (ex.seconds && hold) {
+      return el("div.ses-now.wo-active.wo-hold" + (hold.reached ? ".is-reached" : ""),
+        el("div.ses-now-head", el("b", setName(active.set, isCircuit)), el("span", lastTimeLine(ex, lastTime && lastTime.sets, best))),
+        el("div.wo-hold-face",
+          el("b.wo-hold-clock", clock((Date.now() - hold.startedAt) / 1000)),
+          el("span.wo-hold-target", hold.reached ? "target reached — keep going or stop" : "target " + hold.target + "s")));
+    }
+    const from = startedActive();
+    return el("div.ses-now.wo-active",
+      el("div.ses-now-head", el("b", setName(active.set, isCircuit)), el("span", lastTimeLine(ex, lastTime && lastTime.sets, best))),
+      el("div.ses-stepper",
+        el("button.ses-round", { type: "button", "aria-label": "Less", onclick: () => { value = Math.max(0, value - step); showValue(ex); } }, "−"),
+        el("div.ses-value", el("span.wo-value-n", String(value)), el("span.ses-unit", unitWords(ex))),
+        el("button.ses-round", { type: "button", "aria-label": "More", onclick: () => { value += step; showValue(ex); } }, "+")),
+      ex.seconds
+        ? el("button.v2-quiet.is-block.wo-done.tap-quiet", { type: "button", onclick: bank }, "Enter " + value + "s by hand")
+        : live && !rest
+          ? el("p.ses-work", el("span", "Working ", el("b.wo-work-clock", from !== null ? clock((Date.now() - from) / 1000) : "0:00")),
+              el("button.v2-link", { type: "button", onclick: () => { startSet(Date.now()); paint(); } }, "Start the clock now"))
+          : null,
+    );
+  }
+
+  function restCardV2() {
+    if (!rest) return null;
+    return el("div.ses-rest",
+      el("span.ses-ring", { style: "--p:" + restShare(), "aria-hidden": "true" }),
+      el("div.ses-rest-text",
+        el("b", "Rest · ", el("span.wo-rest-clock", clock((rest.until - Date.now()) / 1000))),
+        el("span", (isCircuit ? "Next round after the rest" : "Next set after the rest") + " · the phone buzzes")),
+      el("button.v2-link", { type: "button", onclick: () => { stopRest(); startSet(Date.now()); paint(); } }, "Skip rest"),
+    );
+  }
+
+  /** The one primary action, whatever the set on screen needs next. */
+  function primaryV2(ex) {
+    const named = setName(active.set, isCircuit).toLowerCase();
+    if (ex.seconds && hold) {
+      return [
+        el("button.v2-cta.is-block", { type: "button", onclick: stopHold }, "Stop · " + named),
+        el("button.v2-link", { type: "button", onclick: cancelHold }, "Cancel this hold"),
+      ];
+    }
+    return ex.seconds
+      ? el("button.v2-cta.is-block", { type: "button", onclick: () => startHold(ex) }, "Start hold · " + named)
+      : el("button.v2-cta.is-block", { type: "button", onclick: bank }, "Done · " + named);
+  }
+
+  /**
+   * v2: one exercise at a time. Its sets with the one being done made big, the rest clock, one
+   * primary button, and under them the whole session, any part of which is a tap away.
+   */
+  function paintV2() {
+    const done = progress(session, draft);
+    const ex = active ? exercises[active.ex] : null;
+    const complete = isComplete(session, draft);
+    const fresh = done.done === 0;
+    // Before Go nothing is "now": the list reads as what the session holds.
+    const rows = exerciseRows(exercises, draft, live ? active : null, skipped);
+    const leave = () => { stopAllClocks(); if (back) back(); else sheet.close(); };
+    const record = just && just.pb ? exercises[just.ex] : null;
+
+    sheet.paint(
+      el("div.wo.v2g.ses",
+        sessionTop(session.name, headerSub(), leave),
+        el("div.ses-meter", { role: "progressbar", "aria-label": done.done + " of " + done.of + " sets done", "aria-valuemin": "0", "aria-valuemax": String(done.of), "aria-valuenow": String(done.done) },
+          el("i", { style: "width:" + Math.round((done.done / Math.max(1, done.of)) * 100) + "%" })),
+
+        fresh && session.intro ? el("p.ses-intro", session.intro) : null,
+        fresh && program.warmup && !finisherOf ? el("p.ses-intro", el("b", "Warm up: "), program.warmup) : null,
+        fresh && previous ? el("p.ses-intro", "Numbers start where you left them on " + fmt.dayLabel(previous.day) + ". Tap + when you beat one.") : null,
+
+        !live ? preflight("Circuit training", go, paint) : null,
+
+        record
+          ? el("p.ses-pb", { role: "status" }, el("b", "New personal best"), " · " + record.name + ", " + amount(record, (draft[record.id] || [])[just.set]))
+          : null,
+
+        live && ex ? [
+          el("h3.ses-ex", ex.name),
+          ex.cue || ex.watch
+            ? el("p.ses-cue",
+                ex.cue ? el("span", ex.cue + " ") : null,
+                ex.watch ? [el("b", "Watch for: "), ex.watch] : null)
+            : null,
+          ex.steps && ex.steps.length
+            ? el("details.wo-howto", active.set === 0 ? { open: true } : {},
+                el("summary", "How to do it"),
+                el("ol", ex.steps.map((step) => el("li", step))))
+            : null,
+          el("div.ses-sets", Array.from({ length: ex.sets }, (_, s) => (s === active.set ? nowCardV2(ex) : setRowV2(ex, active.ex, s)))),
+          restCardV2(),
+          el("div.ses-actions",
+            primaryV2(ex),
+            !hold && canSkip(exercises, draft, active, skipped)
+              ? el("button.v2-link.ses-skip", { type: "button", onclick: skipExercise }, "Skip this exercise")
+              : null),
+        ] : null,
+
+        live && !ex ? el("p.ses-alldone", "Every set is banked. Finish to count the workout.") : null,
+
+        el("div.v2-sec-head.ses-list-head", el("b", "This session"), el("span", done.done + " of " + done.of + " sets")),
+        el("div.ses-list", rows.map((r) => el(live ? "button.ses-ex-row.is-" + r.state : "div.ses-ex-row.is-" + r.state,
+          live ? { type: "button", onclick: () => focus(r.index, setToOpen(exercises[r.index], draft)) } : {},
+          el("span.ses-ex-dot", { "aria-hidden": "true" }),
+          el("span.ses-ex-name", r.name),
+          el("span.ses-ex-note", r.note)))),
+
+        live
+          ? el("button." + (complete ? "v2-cta" : "v2-quiet") + ".is-block.ses-finish", { type: "button", onclick: finish, disabled: busy },
+              busy ? "Saving…" : finisherOf ? "Finish " + session.name.toLowerCase() : "Finish workout")
+          : null,
+        el("p.ses-note", "Leaving keeps what you've banked. Finish writes it down and counts the workout."),
+      ),
+    );
+  }
+
   function paint() {
+    if (v2) return paintV2();
     const done = progress(session, draft);
     sheet.paint(
       el("div.form.wo",
@@ -913,7 +1108,8 @@ function player(v) {
  * most". Minutes open on the length of the class; a class stopped early is a smaller number
  * and still a class.
  */
-function videoSession(sheet, { state, program, session, me, today, back = null }) {
+function videoSession(sheet, { state, program, session, me, today, back = null, v2 = false, onLeave = () => {} }) {
+  onLeave(null);
   const previous = lastSession(state, me, session.id, today);
   let minutes = session.minutes;
   let effort = previous && previous.effort ? previous.effort : "right";
@@ -939,13 +1135,19 @@ function videoSession(sheet, { state, program, session, me, today, back = null }
 
   function paint() {
     const v = session.video;
+    const about = session.focus + (session.level ? " \u00b7 " + session.level : "");
+    const leave = () => { if (back) back(); else sheet.close(); };
     sheet.paint(
-      el("div.form.wo.wo-class",
-        el("div.sheet-head",
-          el("span.sheet-title", session.name),
-          el("span.wo-progress", session.minutes + " min"),
-        ),
-        el("p.sheet-now", session.focus + (session.level ? " \u00b7 " + session.level : "")),
+      el("div.form.wo.wo-class" + (v2 ? ".v2g.ses" : ""),
+        v2
+          ? sessionTop(session.name, session.minutes + " min class \u00b7 " + about, leave)
+          : [
+              el("div.sheet-head",
+                el("span.sheet-title", session.name),
+                el("span.wo-progress", session.minutes + " min"),
+              ),
+              el("p.sheet-now", about),
+            ],
 
         player(v),
         el("p.wo-credit", v.title, el("span.wo-credit-by", " \u2014 " + v.channel + ", on YouTube")),
@@ -978,19 +1180,22 @@ function videoSession(sheet, { state, program, session, me, today, back = null }
         ),
 
         error ? el("p.err", error) : null,
-        el("div.sheet-actions",
-          el("button.ghost", { onclick: () => { if (back) back(); else sheet.close(); } }, back ? "\u2190 Back" : "Close"),
-          el("button.tap" + (minutes > 0 ? ".is-ready" : ""), { onclick: finish, disabled: busy || minutes <= 0 },
-            busy ? "Saving\u2026" : "Done \u00b7 " + minutes + " min"),
-        ),
-        el("p.note-inline", "Done counts the class as a workout for today. The video plays where it lives; nothing is copied."),
+        v2
+          ? el("button.v2-cta.is-block.ses-finish", { type: "button", onclick: finish, disabled: busy || minutes <= 0 },
+              busy ? "Saving\u2026" : "Done \u00b7 " + minutes + " min")
+          : el("div.sheet-actions",
+              el("button.ghost", { onclick: leave }, back ? "\u2190 Back" : "Close"),
+              el("button.tap" + (minutes > 0 ? ".is-ready" : ""), { onclick: finish, disabled: busy || minutes <= 0 },
+                busy ? "Saving\u2026" : "Done \u00b7 " + minutes + " min"),
+            ),
+        el(v2 ? "p.ses-note" : "p.note-inline", "Done counts the class as a workout for today. The video plays where it lives; nothing is copied."),
       ),
     );
   }
   paint();
 }
 
-function ropeSession(sheet, { state, program, session, me, today, back = null }) {
+function ropeSession(sheet, { state, program, session, me, today, back = null, v2 = false, onLeave = () => {} }) {
   const rx = intervalsFor(program, session, today);
   const saved = loadDraft(program.id, session.id, today);
   // The lengths in force: the low end of the range until the person bumps them.
@@ -1026,6 +1231,10 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
     if (ropeStartedAt === null) { ropeStartedAt = Date.now(); persist(); }
     phase = "work";
     until = Date.now() + work * 1000;
+    // Starting is a phase change, so it repaints: without this the screen went on saying READY,
+    // with Start still showing, until the first round ended, and a second tap ran a second clock.
+    stop();
+    paint();
     tick();
     timer = setInterval(tick, 250);
   }
@@ -1057,6 +1266,7 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
     if (timer) clearInterval(timer);
     timer = null;
   }
+  onLeave(() => { stop(); keepScreenOn(false); });
   function pause() { stop(); phase = "idle"; paint(); }
 
   function finisher() {
@@ -1067,7 +1277,7 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
     // same key. The event it produces is still the rope session's — see onFinished.
     const fin = { ...session.finisher, id: session.id + ":finisher", kind: "sets", restSeconds: 45 };
     setsSession(sheet, {
-      state, program, session: fin, me, today, finisherOf: "Rope", historyId: session.id,
+      state, program, session: fin, me, today, finisherOf: "Rope", historyId: session.id, v2, onLeave,
       onFinished: async (exercises, clockOut) => {
         await finishWorkout({
           programId: program.id, sessionId: session.id, day: today,
@@ -1087,7 +1297,7 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
       const ok = await confirmSheet(document.body, {
         title: "Finish with " + completed + " of " + target + " rounds?",
         body: "It still counts as a workout. You can skip the core finisher too.",
-        confirmLabel: "Finish", cancelLabel: "Keep going",
+        confirmLabel: "Finish", cancelLabel: "Keep going", v2,
       });
       if (!ok) return;
     }
@@ -1119,16 +1329,28 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
     );
   }
 
+  /** The rope's one primary action: start or resume, pause, or on to the core finisher. */
+  function ropePrimary(cls) {
+    if (phase === "idle" && completed < target) return el(cls, { type: "button", onclick: start }, completed ? "Resume" : "Start");
+    if (phase === "work" || phase === "rest") return el(cls, { type: "button", onclick: pause }, "Pause");
+    return el(cls, { type: "button", onclick: finisher }, "Core finisher →");
+  }
+
   function paint() {
     const left = phase === "work" || phase === "rest" ? (until - Date.now()) / 1000 : (phase === "idle" ? work : 0);
+    const leave = () => { stop(); keepScreenOn(false); if (back) back(); else sheet.close(); };
     sheet.paint(
-      el("div.form.wo",
-        el("div.sheet-head",
-          el("span.sheet-title", "Rope"),
-          el("span.wo-progress", "Week " + rx.week),
-        ),
-        el("p.wo-stage", rx.name),
-        el("p.sheet-now", rx.note),
+      el("div.form.wo" + (v2 ? ".v2g.ses" : ""),
+        v2
+          ? [sessionTop("Rope", "Week " + rx.week + " · " + rx.name, leave), el("p.ses-intro", rx.note)]
+          : [
+              el("div.sheet-head",
+                el("span.sheet-title", "Rope"),
+                el("span.wo-progress", "Week " + rx.week),
+              ),
+              el("p.wo-stage", rx.name),
+              el("p.sheet-now", rx.note),
+            ],
 
         !ropeLive ? preflight("Jump rope (or Circuit training)", go, paint) : null,
 
@@ -1158,22 +1380,26 @@ function ropeSession(sheet, { state, program, session, me, today, back = null })
               el("ol", session.basics.steps.map((step) => el("li", step))),
             )
           : null,
-        session.basics ? el("p.wo-cue", "💡 " + session.basics.cue) : null,
-        session.basics ? el("p.wo-watch", "⚠ " + session.basics.watch) : null,
-        program.warmup && completed === 0 && phase === "idle" ? el("p.wo-warmup", "🔥 " + program.warmup) : null,
+        session.basics ? el("p.wo-cue", v2 ? session.basics.cue : "💡 " + session.basics.cue) : null,
+        session.basics ? el("p.wo-watch", v2 ? [el("b", "Watch for: "), session.basics.watch] : "⚠ " + session.basics.watch) : null,
+        program.warmup && completed === 0 && phase === "idle"
+          ? el("p.wo-warmup", v2 ? [el("b", "Warm up: "), program.warmup] : "🔥 " + program.warmup)
+          : null,
 
-        ropeLive ? el("div.sheet-actions",
-          phase === "idle" && completed < target
-            ? el("button.tap", { onclick: start }, completed ? "Resume" : "Start")
-            : phase === "work" || phase === "rest"
-              ? el("button.tap", { onclick: pause }, "Pause")
-              : el("button.tap", { onclick: finisher }, "Core finisher →"),
-        ) : null,
-        el("div.sheet-actions",
-          el("button.ghost", { onclick: () => { stop(); keepScreenOn(false); if (back) back(); else sheet.close(); } },
-            back ? "\u2190 Back" : "Later"),
-          el("button.ghost", { onclick: finishNow, disabled: busy }, busy ? "Saving…" : "Finish without finisher"),
-        ),
+        v2
+          ? [
+              ropeLive ? el("div.ses-actions", ropePrimary("button.v2-cta.is-block")) : null,
+              el("button.v2-quiet.is-block.ses-finish", { type: "button", onclick: finishNow, disabled: busy },
+                busy ? "Saving…" : "Finish without finisher"),
+              el("p.ses-note", "Leaving keeps the rounds you've done."),
+            ]
+          : [
+              ropeLive ? el("div.sheet-actions", ropePrimary("button.tap")) : null,
+              el("div.sheet-actions",
+                el("button.ghost", { onclick: leave }, back ? "\u2190 Back" : "Later"),
+                el("button.ghost", { onclick: finishNow, disabled: busy }, busy ? "Saving…" : "Finish without finisher"),
+              ),
+            ],
       ),
     );
   }

@@ -49,6 +49,7 @@ export function openGroupSheet(host, {
                         body: "It comes back for the whole group under its old id, so every entry logged against it returns with it.",
                         confirmLabel: "Bring it back",
                         cancelLabel: "Leave it retired",
+                        v2: true,
                       });
                       if (sure) { sheet.close(); await onRestoreHabit(r.habitId, r.def); }
                     },
@@ -114,6 +115,7 @@ function mergeOffer(group, onMergeMember, sheet) {
           body: "Their logs, streaks and board history combine under one person. Nothing is deleted, but it is not undone from inside the app.",
           confirmLabel: "Merge",
           cancelLabel: "Leave separate",
+          v2: true,
         });
         if (sure) for (const m of others) await onMergeMember(m.memberId, primary.memberId);
       },

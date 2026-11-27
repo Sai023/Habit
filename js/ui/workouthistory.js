@@ -23,6 +23,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { workoutLog, MIN_INSIGHT_SESSIONS } from "../workout.js";
 import { vitalsInsights } from "../vitals.js";
 import * as fmt from "./format.js";
@@ -71,7 +72,7 @@ function delta(now, before, unit) {
  * repaints itself, so the Workouts screen can drop it in under a button and the sheet can show
  * it whole, and neither has a second copy of what a row is. `onOpen(day, sessionId)` is the tap.
  */
-export function historyList({ log, today, onOpen }) {
+export function historyList({ log, today, onOpen, v2 = false }) {
   const root = el("div.wl-hist");
   // Which session the list is narrowed to, or null for all. Over months the list is long, and
   // "every Push + Core" is the question a person scrolling it is usually asking.
@@ -116,7 +117,7 @@ export function historyList({ log, today, onOpen }) {
         el("span.wl-row-sub", w.empty
           ? "nothing banked"
           : [when, long, much].filter(Boolean).join(" · ")),
-        w.pbs.length ? el("span.wl-row-pb", "\u{1F3C6} " + w.pbs.join(", ")) : null,
+        w.pbs.length ? el("span.wl-row-pb", (v2 ? "New best · " : "\u{1F3C6} ") + w.pbs.join(", ")) : null,
         w.vitals && (w.vitals.kcal || w.vitals.hrAvg)
           ? el("span.wl-row-vitals",
               [w.vitals.kcal ? Math.round(w.vitals.kcal) + " kcal" : null,
@@ -203,8 +204,8 @@ export function historyList({ log, today, onOpen }) {
  * screen underneath (the Workouts landing with its list dropped down, or an exercise's sheet) is
  * where the person lands. Each exercise in the open workout opens its breakdown via `onExercise`.
  */
-export function openWorkoutHistory(host, { state, me, today, openAt = null, standalone = false, onExercise = null, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openWorkoutHistory(host, { state, me, today, openAt = null, standalone = false, onExercise = null, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
   const log = workoutLog(state, me, today);
   const burn = vitalsInsights(log);
   let open = openAt ? log.findIndex((w) => w.day === openAt.day && w.sessionId === openAt.sessionId) : -1;
@@ -287,16 +288,24 @@ export function openWorkoutHistory(host, { state, me, today, openAt = null, stan
       ? [w.source === "health_connect" ? "From your watch" : "Logged", w.timed ? w.minutes + " min" : null].filter(Boolean).join(" · ")
       : [w.programName, when, w.effort ? EFFORT[w.effort] : null, w.short ? "cut short" : null].filter(Boolean).join(" · ");
     return el("div.wl-detail",
-      standalone
-        ? el("button.link.wl-back", { onclick: () => sheet.close() }, "\u2190 Back")
-        : el("button.link.wl-back", { onclick: () => { open = null; paint(); } }, "← All workouts"),
-      el("div.wl-detail-head",
-        dateBadge(w.day, today),
-        el("div.wl-detail-title",
-          el("span.sheet-title", w.sessionName),
-          el("span.wl-detail-sub", sub),
-        ),
-      ),
+      v2
+        ? [
+            // Opened on its own it has nowhere to go back to but away, and the header's close says that.
+            standalone ? null : el("button.link.wl-back", { onclick: () => { open = null; paint(); } }, "‹ Every workout"),
+            layerHeader({ title: w.sessionName, sub: fmt.dayLabel(w.day) + " · " + sub, onClose: () => sheet.close(), grabber: false }),
+          ]
+        : [
+            standalone
+              ? el("button.link.wl-back", { onclick: () => sheet.close() }, "\u2190 Back")
+              : el("button.link.wl-back", { onclick: () => { open = null; paint(); } }, "← All workouts"),
+            el("div.wl-detail-head",
+              dateBadge(w.day, today),
+              el("div.wl-detail-title",
+                el("span.sheet-title", w.sessionName),
+                el("span.wl-detail-sub", sub),
+              ),
+            ),
+          ],
       w.kind === "intervals"
         ? el("p.wl-rounds", (w.rounds ?? 0) + " rounds"
             + (w.work ? " · " + w.work + "s on / " + w.rest + "s off" : ""))
@@ -312,7 +321,7 @@ export function openWorkoutHistory(host, { state, me, today, openAt = null, stan
       vitalsBlock(w),
       w.exercises.length ? el("div.wl-exs", w.exercises.map((e) => exerciseRow(e, w))) : null,
       w.pbs.length
-        ? el("p.wl-pbline", "\u{1F3C6} Personal best on " + w.pbs.join(", ") + ".")
+        ? el("p.wl-pbline", (v2 ? "" : "\u{1F3C6} ") + "Personal best on " + w.pbs.join(", ") + ".")
         : null,
       !w.timed && !w.empty && !w.external
         ? el("p.note-inline", "Logged before the app kept a clock, so there are no minutes and nothing for a watch to line up with.")
@@ -336,19 +345,23 @@ export function openWorkoutHistory(host, { state, me, today, openAt = null, stan
   }
 
   function paint() {
-    if (open !== null && log[open]) { sheet.paint(el("div.form.wl", detail(log[open]))); return; }
+    const root = "div.form.wl" + (v2 ? ".v2g" : "");
+    if (open !== null && log[open]) { sheet.paint(el(root, detail(log[open]))); return; }
     const timed = log.filter((w) => w.timed);
+    const summary = log.length
+      ? log.length + (log.length === 1 ? " workout" : " workouts") + " since " + fmt.dayLabel(log[log.length - 1].day)
+        + (timed.length ? " · " + timed.reduce((n, w) => n + (w.minutes || 0), 0) + " min on the clock" : "")
+      : "No workouts logged yet. Finish one from the hub and it lands here.";
     sheet.paint(
-      el("div.form.wl",
-        el("div.sheet-head", el("span.sheet-title", "Workouts")),
-        log.length
-          ? el("p.sheet-now", log.length + (log.length === 1 ? " workout" : " workouts")
-              + " since " + fmt.dayLabel(log[log.length - 1].day)
-              + (timed.length ? " · " + timed.reduce((n, w) => n + (w.minutes || 0), 0) + " min on the clock" : "")
-              + ".")
-          : el("p.sheet-now", "No workouts logged yet. Finish one from the hub and it lands here."),
+      el(root,
+        v2
+          ? layerHeader({ title: "Every workout", sub: summary, onClose: () => sheet.close(), grabber: false })
+          : [
+              el("div.sheet-head", el("span.sheet-title", "Workouts")),
+              el("p.sheet-now", log.length ? summary + "." : summary),
+            ],
         burnBlock(),
-        (list || (list = historyList({ log, today, onOpen: (day, sessionId) => {
+        (list || (list = historyList({ log, today, v2, onOpen: (day, sessionId) => {
           open = log.findIndex((w) => w.day === day && w.sessionId === sessionId);
           if (open < 0) open = null;
           paint();
@@ -356,7 +369,7 @@ export function openWorkoutHistory(host, { state, me, today, openAt = null, stan
         log.length && log.length < MIN_INSIGHT_SESSIONS
           ? el("p.note-inline", "Trends and records need a few more sessions to say anything worth saying.")
           : null,
-        el("div.sheet-actions", el("button.ghost", { onclick: () => sheet.close() }, "Close")),
+        v2 ? null : el("div.sheet-actions", el("button.ghost", { onclick: () => sheet.close() }, "Close")),
       ),
     );
   }

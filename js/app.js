@@ -291,6 +291,7 @@ const onHistory = guard("history", async () => {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onExercise,
     onDone: () => {},
+    v2: ui.v2,
   });
 });
 
@@ -305,6 +306,7 @@ const onOpenWorkout = guard("workout detail", async (day, sessionId) => {
     openAt: { day, sessionId }, standalone: true,
     onExercise,
     onDone: () => {},
+    v2: ui.v2,
   });
 });
 
@@ -315,6 +317,7 @@ const onExercise = guard("exercise", async (exerciseId) => {
     state: ctx.state, me: ctx.me, today: ctx.today, exerciseId,
     onOpenWorkout,
     onDone: () => {},
+    v2: ui.v2,
   });
 });
 
@@ -325,6 +328,7 @@ const onChooseProgram = guard("program", async () => {
   openProgramSheet(document.body, {
     state: ctx.state, me: ctx.me,
     onDone: () => refresh(),
+    v2: ui.v2,
   });
 });
 
@@ -332,7 +336,7 @@ const onChooseProgram = guard("program", async () => {
 const onScoring = guard("scoring", async () => {
   const { openScoringSheet } = await import("./ui/scoringsheet.js");
   openScoringSheet(document.body, {
-    state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {},
+    state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {}, v2: ui.v2,
   });
 });
 
@@ -672,7 +676,7 @@ const onInvite = guard("invite", async () => {
   const { openInviteSheet } = await import("./ui/invitesheet.js");
   const { identity } = await import("./store.js");
   const { code } = await identity();
-  openInviteSheet(document.body, { groupCode: code, onClosed: () => refresh() });
+  openInviteSheet(document.body, { groupCode: code, onClosed: () => refresh(), v2: ui.v2 });
 });
 
 /**
@@ -687,6 +691,7 @@ const onSeasons = guard("seasons", async () => {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onSchedule,
     onDone: () => refresh(),
+    v2: ui.v2,
   });
 });
 
@@ -711,7 +716,7 @@ const onSchedule = guard("schedule", async () => {
   const running = !!(where && where.end && !where.ended);
   const after = running ? addDays(where.end, 1) : null;
   const chosen = await scheduleSheet(document.body, {
-    today: ctx.today, after, every: rule ? rule.every : null, running,
+    today: ctx.today, after, every: rule ? rule.every : null, running, v2: ui.v2,
   });
   if (!chosen) return;
   if (chosen.byHand) { await onNewSeason(); return; }
@@ -748,7 +753,7 @@ const onNewSeason = guard("season", async () => {
   const monday = thisMonday === ctx.today ? thisMonday : addDays(thisMonday, 7);
   const { weeks } = seasonTally(ctx.state, [...ctx.state.members.keys()], ctx.today);
 
-  const chosen = await seasonSheet(document.body, { monday, today: ctx.today, weeks });
+  const chosen = await seasonSheet(document.body, { monday, today: ctx.today, weeks, v2: ui.v2 });
   if (!chosen) return;
 
   await startNewSeason(chosen.from, chosen.weeks);

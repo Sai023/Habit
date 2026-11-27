@@ -18,6 +18,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 
 /**
  * Ask, and resolve true only if they actually chose the destructive option.
@@ -25,7 +26,7 @@ import { openSheet } from "./sheet.js";
  * Dismissing — the backdrop, the back gesture, anything that is not the button — resolves FALSE.
  * Silence is never consent for something that cannot be undone.
  */
-export function confirmSheet(host, { title, body, confirmLabel = "Delete", cancelLabel = "Keep it" }) {
+export function confirmSheet(host, { title, body, confirmLabel = "Delete", cancelLabel = "Keep it", v2 = false }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -34,15 +35,23 @@ export function confirmSheet(host, { title, body, confirmLabel = "Delete", cance
       resolve(value);
     };
 
-    const sheet = openSheet(host, { onClose: () => finish(false) });
+    const sheet = openSheet(host, { onClose: () => finish(false), variant: v2 ? "v2" : null });
 
+    const actions = el("div.sheet-actions",
+      el("button.ghost", { onclick: () => { finish(false); sheet.close(); } }, cancelLabel),
+      el("button.tap.danger", { onclick: () => { finish(true); sheet.close(); } }, confirmLabel),
+    );
+    if (v2) {
+      sheet.paint(el("div.v2g.cf-v2",
+        layerHeader({ title, onClose: () => sheet.close(), grabber: false }),
+        body ? el("p.sheet-now", body) : null,
+        actions));
+      return;
+    }
     sheet.paint(
       el("div.sheet-head", el("span.sheet-title", title)),
       body ? el("p.sheet-now", body) : null,
-      el("div.sheet-actions",
-        el("button.ghost", { onclick: () => { finish(false); sheet.close(); } }, cancelLabel),
-        el("button.tap.danger", { onclick: () => { finish(true); sheet.close(); } }, confirmLabel),
-      ),
+      actions,
     );
   });
 }

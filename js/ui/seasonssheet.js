@@ -19,11 +19,12 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { seasonHistory, seasonTally, seasonProgress, seasonSchedule } from "../season.js";
 import * as fmt from "./format.js";
 
-export function openSeasonsSheet(host, { state, me, today, onSchedule, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openSeasonsSheet(host, { state, me, today, onSchedule, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
 
   const members = [...state.members.keys()];
   const seasons = seasonHistory(state, today);
@@ -56,7 +57,7 @@ export function openSeasonsSheet(host, { state, me, today, onSchedule, onDone })
           r.days + " of " + days + (days === 1 ? " day" : " days") + " played",
           weeks
             ? " · " + (r.crowns
-              ? "👑 " + r.crowns + (r.crowns === 1 ? " week won" : " weeks won")
+              ? (v2 ? "" : "👑 ") + r.crowns + (r.crowns === 1 ? " week won" : " weeks won")
               : "no weeks won") + " of " + weeks
             : "",
           r.bonus ? " · " + r.bonus + " from bonus" : "",
@@ -121,8 +122,10 @@ export function openSeasonsSheet(host, { state, me, today, onSchedule, onDone })
 
   function paint() {
     sheet.paint(
-      el("div.form",
-        el("div.sheet-head", el("span.sheet-title", "Seasons")),
+      el("div.form" + (v2 ? ".v2g.sn-v2" : ""),
+        v2
+          ? layerHeader({ title: "Seasons", sub: "Every season the group has run", onClose: () => sheet.close(), grabber: false })
+          : el("div.sheet-head", el("span.sheet-title", "Seasons")),
 
         scheduleCard(),
 

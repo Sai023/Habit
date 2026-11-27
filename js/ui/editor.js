@@ -8,6 +8,7 @@
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
+import { aimLabel, oftenLabel, perLabel, startingLabel, countsUnder, daysNote } from "../editorv2.js";
 import { confirmSheet } from "./confirmsheet.js";
 import { saveHabit, deleteHabit, bindSource, setGoals } from "../store.js";
 import { sourceFor, isTracking } from "../habits.js";
@@ -142,7 +143,7 @@ const fromInput = (type, v) => (type.fromInput ? type.fromInput(v) : Math.round(
  * The weights are the group's and are not editable here, which is why this is a diagram and not a
  * form. It is answering a question, not asking one.
  */
-function categoryMap(metric) {
+function categoryMap(metric, plain = false) {
   const mine = categoryFor({ metric });
   const counts = SCORED_METRICS.has(metric);
 
@@ -155,9 +156,9 @@ function categoryMap(metric) {
   return el("div.catmap",
     CATEGORY_ORDER.map((cat) => {
       const here = counts && cat === mine;
-      return el("div.catrow" + (here ? ".is-mine" : ""),
+      return el("div.catrow.c-" + cat + (here ? ".is-mine" : ""),
         el("div.catrow-head",
-          el("span.catrow-icon", CATEGORY_ICON[cat]),
+          plain ? null : el("span.catrow-icon", CATEGORY_ICON[cat]),
           el("span.catrow-name", CATEGORY_LABEL[cat]),
           el("span.catrow-weight", String(CATEGORY_WEIGHT[cat])),
         ),
@@ -166,7 +167,7 @@ function categoryMap(metric) {
         el("div.catbar", el("i", { style: "width:" + CATEGORY_WEIGHT[cat] + "%" })),
         el("div.catrow-habits", inCategory(cat).map((t) =>
           el("span.cattag" + (counts && t.metric === metric ? ".on" : ""),
-            t.icon + " " + t.label))),
+            plain ? t.label : t.icon + " " + t.label))),
       );
     }),
 
@@ -219,6 +220,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     days: Array.isArray(existing?.days) && existing.days.length ? [...existing.days] : [1, 2, 3, 4, 5, 6, 7],
     tz: existing?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     dayStartHour: existing?.dayStartHour ?? 4,
+    showCounts: false,
     error: "",
     busy: false,
   };
@@ -308,6 +310,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   }
 
   function paint() {
+    if (v2) return paintV2();
     // Everything structural is read off the type, every repaint. Nothing below can drift from it,
     // because there is no second copy to drift.
     const t = form.type;
@@ -317,15 +320,8 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     const counts = SCORED_METRICS.has(t.metric);
 
     sheet.paint(
-      el("div.form" + (v2 ? ".ed-v2" : ""),
-        // v2: the layered header, saying plainly that this is the group's habit, not yours.
-        v2
-          ? layerHeader({
-              title: form.isNew ? "Add a habit" : (form.name || t.label),
-              sub: form.isNew ? "For everyone in the group" : "Changes this habit for everyone in the group",
-              onClose: () => sheet.close(), grabber: false,
-            })
-          : el("h1", form.isNew ? "New habit" : "Edit habit"),
+      el("div.form",
+        el("h1", form.isNew ? "New habit" : "Edit habit"),
 
         el("label.field",
           el("span.field-label", "Name"),
@@ -413,17 +409,139 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
 
         form.error ? el("p.err", form.error) : null,
-        v2
-          ? el("button.v2-cta.is-block", { type: "button", onclick: submit, disabled: form.busy },
-              form.busy ? "Saving…" : form.isNew ? "Add for everyone" : "Save for everyone")
-          : el("button.tap", { onclick: submit, disabled: form.busy },
-              form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
-        !form.isNew
-          ? v2
-            ? el("div.ed-retire",
-                el("button.v2-link.is-danger", { type: "button", onclick: remove }, "Retire this habit"),
-                el("span", "History is kept and anyone can bring it back"))
-            : el("button.link.danger", { onclick: remove }, "Delete this habit")
+        el("button.tap", { onclick: submit, disabled: form.busy },
+          form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
+        !form.isNew ? el("button.link.danger", { onclick: remove }, "Delete this habit") : null,
+      ),
+    );
+  }
+
+  /** Adopt a preset's shape wholesale, which is the only safe way to change what is tracked. */
+  function chooseType(x) {
+    if (x.key === form.type.key) return; // re-tapping the current one would wipe what you typed
+    form.type = x;
+    form.target = toInput(x, x.start);
+    form.tracked = canTrackAutomatically(x);
+    paint();
+  }
+
+  /** One read-only line of the facts card. */
+  function fact(label, shown, note = null) {
+    return el("div.ed-item",
+      el("span.ed-item-label", el("span", label), note ? el("small", note) : null),
+      el("span.ed-item-value", shown),
+    );
+  }
+
+  /** "How yours is recorded", asked once, when the habit is made. Later it lives in My goal. */
+  function trackingV2(t) {
+    if (!couldBeAutomatic(t.metric)) return el("p.ed-hint.ed-mine", trackingNote(t));
+    const can = canTrackAutomatically(t);
+    const auto = PAUSE_METRICS.has(t.metric) ? "Goal Buddy counts it"
+      : deviceSource(t) === SOURCE.PHONE ? "Estimate it for me" : "My watch";
+    return [
+      el("p.ed-label", "How yours is recorded"),
+      el("div.log-mode.ed-seg", { role: "group", "aria-label": "How yours is recorded" },
+        el("button.log-mode-btn" + (form.tracked ? ".on" : ""), {
+          type: "button", disabled: !can, "aria-pressed": form.tracked ? "true" : "false",
+          onclick: () => { if (can) { form.tracked = true; paint(); } },
+        }, auto),
+        el("button.log-mode-btn" + (!form.tracked ? ".on" : ""), {
+          type: "button", "aria-pressed": !form.tracked ? "true" : "false",
+          onclick: () => { form.tracked = false; paint(); },
+        }, "I log it myself")),
+      el("p.ed-hint", trackingNote(t)),
+    ];
+  }
+
+  /**
+   * v2 (the shared-habit layer): the group's habit and nothing personal. What the kind fixes is a
+   * card of facts; what the group can change is the name, the days, the taper, and retiring it.
+   * A new habit also asks what it is, where everyone starts, and how yours is recorded.
+   */
+  function paintV2() {
+    const t = form.type;
+    const adding = !existing;
+    sheet.paint(
+      el("div.form.v2g.ed-v2",
+        layerHeader({
+          title: adding ? "Add a habit" : (form.name || t.label),
+          sub: adding ? "For everyone in the group" : "Changes this habit for everyone in the group",
+          onClose: () => sheet.close(), grabber: false,
+        }),
+
+        adding ? [
+          el("p.ed-label", "What are you tracking?"),
+          el("div.chips", TYPES.map((x) => el("button.chip" + (x.key === t.key ? ".on" : ""), {
+            type: "button", "aria-pressed": x.key === t.key ? "true" : "false", onclick: () => chooseType(x),
+          }, x.label))),
+          el("p.ed-hint", metricNote(t)),
+        ] : null,
+
+        el("label.ed-name",
+          el("span", "Name"),
+          el("input", {
+            value: form.name, placeholder: t.label,
+            oninput: (e) => { form.name = e.target.value; },
+          })),
+
+        el("div.ed-card",
+          fact("Aim", aimLabel(t.direction)),
+          fact("How often", oftenLabel(t.period)),
+          adding
+            ? el("label.ed-item",
+                el("span.ed-item-label", el("span", "Starting number"),
+                  el("small", "Where everyone starts, you included. Each person can change theirs in My goal.")),
+                el("span.ed-number",
+                  el("input", {
+                    type: "number", step: t.step, min: "0", inputmode: "decimal", value: form.target,
+                    oninput: (e) => { form.target = e.target.value; },
+                  }),
+                  el("small", (t.unit ? t.unit + " " : "") + perLabel(t.period))))
+            : fact("Starting number", startingLabel(t.metric, existing.target, t.period),
+                "Where someone new starts. Yours is in My goal."),
+          el("details.ed-counts",
+            { open: form.showCounts, ontoggle: (e) => { form.showCounts = e.target.open; } },
+            el("summary.ed-item",
+              el("span.ed-item-label", el("span", "Counts under")),
+              el("span.ed-item-value", countsUnder(t.metric))),
+            categoryMap(t.metric, true)),
+        ),
+
+        t.period === PERIOD.DAY ? [
+          el("p.ed-label", "Which days"),
+          el("div.chips.chips-days", WEEKDAYS.map(([n, label]) =>
+            el("button.chip.chip-day" + (form.days.includes(n) ? ".on" : ""), {
+              type: "button", "aria-label": "Day " + n, "aria-pressed": form.days.includes(n) ? "true" : "false",
+              onclick: () => {
+                const next = form.days.includes(n) ? form.days.filter((d) => d !== n) : [...form.days, n].sort();
+                if (next.length) { form.days = next; paint(); }
+              },
+            }, label))),
+          el("p.ed-hint", daysNote(form.days)),
+        ] : null,
+
+        t.direction === AT_MOST ? el("div.ed-card",
+          el("div.ed-item",
+            el("span.ed-item-label", el("span", "Lower it each week"),
+              el("small", "By one a week from the day each person starts, down to zero")),
+            el("button.ed-switch", {
+              type: "button", role: "switch", "aria-label": "Lower it each week",
+              "aria-checked": form.taper ? "true" : "false",
+              onclick: () => { form.taper = !form.taper; paint(); },
+            }))) : null,
+
+        adding
+          ? trackingV2(t)
+          : el("p.ed-hint.ed-mine", "Your own number, your reminder and how yours is recorded are in My goal."),
+
+        form.error ? el("p.err", form.error) : null,
+        el("button.v2-cta.is-block", { type: "button", onclick: submit, disabled: form.busy },
+          form.busy ? "Saving…" : adding ? "Add for everyone" : "Save for everyone"),
+        existing
+          ? el("div.ed-retire",
+              el("button.v2-link.is-danger", { type: "button", onclick: remove }, "Retire this habit"),
+              el("span", "History is kept and anyone can bring it back"))
           : null,
       ),
     );
@@ -431,8 +549,13 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
   async function submit() {
     if (form.busy) return;
+    // Your own number, and how yours is recorded, are written only when this screen asked for them:
+    // always in the old editor, and in v2 only for a new habit. A v2 edit changes the group's habit
+    // and nothing of yours, so renaming one from a browser cannot quietly switch you to logging it
+    // by hand.
+    const personal = !v2 || !existing;
     const raw = Number(form.target);
-    if (!Number.isFinite(raw) || raw <= 0) {
+    if (personal && (!Number.isFinite(raw) || raw <= 0)) {
       form.error = "Give it a goal greater than zero.";
       return paint();
     }
@@ -455,6 +578,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
             + ". Bring that one back so its history comes with it, or start a brand-new one instead.",
           confirmLabel: "Bring it back",
           cancelLabel: "Start fresh",
+          v2,
         });
         if (bring) { form.habitId = rid; form.isNew = false; }
       }
@@ -484,23 +608,25 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
         // can read it should not inherit whatever this browser happened to be able to do.
         source: sourceForDevice(t.metric, { pause: true, health: true }),
       }));
-      // And the number itself, as a goal of this member's own — the same event Your goals writes.
-      //
-      // Written every time, including on creation, so that nobody is ever left running on the
-      // seed. That is the state this bug lived in: with no goal of your own you inherit the
-      // habit's, and the habit's is one number the whole group shares.
-      await setGoals([{
-        habitId: form.habitId,
-        target: fromInput(t, raw),
-        // Editing a habit is not opting back into one you had left. Read what is already true
-        // rather than assuming the person in this screen is signed up.
-        active: existing ? isTracking(state, existing, me) : true,
-      }]);
+      if (personal) {
+        // And the number itself, as a goal of this member's own — the same event Your goals writes.
+        //
+        // Written every time, including on creation, so that nobody is ever left running on the
+        // seed. That is the state this bug lived in: with no goal of your own you inherit the
+        // habit's, and the habit's is one number the whole group shares.
+        await setGoals([{
+          habitId: form.habitId,
+          target: fromInput(t, raw),
+          // Editing a habit is not opting back into one you had left. Read what is already true
+          // rather than assuming the person in this screen is signed up.
+          active: existing ? isTracking(state, existing, me) : true,
+        }]);
 
-      // The binding is this member's own answer, and now it is the one they actually gave. It is
-      // written on every save rather than only on the first, because changing your mind about how
-      // a habit is fed is exactly the kind of thing people do in an edit screen.
-      await bindSource(form.habitId, form.tracked ? deviceSource(t) : SOURCE.MANUAL);
+        // The binding is this member's own answer, and now it is the one they actually gave. It is
+        // written on every save rather than only on the first, because changing your mind about how
+        // a habit is fed is exactly the kind of thing people do in an edit screen.
+        await bindSource(form.habitId, form.tracked ? deviceSource(t) : SOURCE.MANUAL);
+      }
       saved = true;
       sheet.close();
     } catch (err) {
@@ -513,13 +639,22 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   async function remove() {
     // Logs are left alone on purpose: a deleted habit stops being tracked, but the history stays
     // in the log, so bringing it back does not start anyone from zero.
-    const sure = await confirmSheet(document.body, {
-      title: "Delete " + (form.name || "this habit") + "?",
-      body: "It goes for the whole group — everyone will see it disappear. Its past entries are "
-        + "kept, and anyone can bring it back with all of them from Habits → Retired, so this "
-        + "is reversible.",
-      confirmLabel: "Delete it",
-    });
+    const named = form.name || "this habit";
+    const sure = await confirmSheet(document.body, v2
+      ? {
+          title: "Retire " + named + "?",
+          body: "It goes for the whole group. Its past entries are kept, and anyone can bring it "
+            + "back with all of them from Group → Retired.",
+          confirmLabel: "Retire it",
+          v2: true,
+        }
+      : {
+          title: "Delete " + named + "?",
+          body: "It goes for the whole group — everyone will see it disappear. Its past entries are "
+            + "kept, and anyone can bring it back with all of them from Habits → Retired, so this "
+            + "is reversible.",
+          confirmLabel: "Delete it",
+        });
     if (!sure) return;
     await deleteHabit(form.habitId);
     saved = true;

@@ -8,7 +8,7 @@
 import { addDays, isoDayOfWeek, valueOn, targetFor } from "./habits.js";
 import { expectedBy } from "./score.js";
 import { SOURCE, PERIOD } from "./schema.js";
-import { sessionsOf, restDaysOf, lastSession, intervalsFor } from "./workout.js";
+import { sessionsOf, restDaysOf, lastSession, intervalsFor, MIN_INSIGHT_SESSIONS } from "./workout.js";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -106,6 +106,59 @@ export function todaySub(state, me, session, today) {
   if (session.kind === "intervals") return "Intervals";
   const last = lastSession(state, me, session.id, today);
   return session.exercises.length + " exercises · " + (last ? "prefilled from " + shortDay(last.day) : "first time through");
+}
+
+/** What the record adds up to, as a few figures. Only the kinds of work this program has. */
+export function trainingStats(ins) {
+  if (!ins || !ins.sessions) return [];
+  const many = (n) => Math.round(n).toLocaleString();
+  const out = [{ value: many(ins.sessions), label: ins.sessions === 1 ? "session" : "sessions" }];
+  if (ins.streakWeeks >= 2) out.push({ value: many(ins.streakWeeks), label: "weeks in a row" });
+  else if (ins.recent) out.push({ value: many(ins.recent), label: "in 30 days" });
+  if (ins.sets) out.push({ value: many(ins.sets), label: ins.sets === 1 ? "set" : "sets" });
+  if (ins.volume && ins.volume.reps) out.push({ value: many(ins.volume.reps), label: "reps" });
+  if (ins.volume && ins.volume.seconds >= 60) out.push({ value: many(ins.volume.seconds / 60), label: "minutes held" });
+  if (ins.rope && ins.rope.rounds) out.push({ value: many(ins.rope.rounds), label: "rope rounds" });
+  if (ins.classes && ins.classes.minutes) out.push({ value: many(ins.classes.minutes), label: "class minutes" });
+  return out;
+}
+
+const LATELY = {
+  hard: "The last few classes felt hard. A rest day is part of the plan.",
+  easy: "The last few classes felt easy. The harder ones are there when you want them.",
+  right: "The last few classes felt about right.",
+};
+
+/**
+ * The patterns worth a line each, said as what the record shows and not as what anybody feels.
+ * "Finished most" is only "every set" when it really was: the highest rate is not always all of it.
+ */
+export function trainingNotes(ins) {
+  const lines = [];
+  if (!ins || !ins.sessions) return lines;
+  const finished = (e) => (e.rate >= 0.999 ? "every set, every time" : Math.round(e.rate * 100) + "% of its sets");
+  const c = ins.classes;
+  if (c && c.favourite && c.favourite.count >= 2) lines.push({ label: "Most done", text: c.favourite.name + ", " + c.favourite.count + " times" });
+  if (c && c.feeling) lines.push({ label: "Lately", text: LATELY[c.feeling] });
+  if (ins.favourite) lines.push({ label: "Finished most", text: ins.favourite.name + ": " + finished(ins.favourite) });
+  if (ins.leastFavourite) lines.push({ label: "Finished least", text: ins.leastFavourite.name + ": " + finished(ins.leastFavourite) });
+  if (ins.mostImproved) {
+    const m = ins.mostImproved;
+    lines.push({
+      label: "Most improved",
+      text: m.name + ": " + m.from + " to " + m.to + (m.unit === "s" ? "s" : " " + (m.unit || "reps")) + " a session, up " + Math.round(m.gain * 100) + "%",
+    });
+  }
+  if (ins.busiestDay) lines.push({ label: "Your busiest day", text: ins.busiestDay.day + ", " + ins.busiestDay.count + " sessions" });
+  if (ins.rope && ins.rope.longestWork) lines.push({ label: "Longest interval", text: ins.rope.longestWork + "s of work" });
+  return lines;
+}
+
+/** Said only while there is too little to find patterns in. */
+export function trainingHint(ins) {
+  return ins && ins.sessions && ins.sessions < MIN_INSIGHT_SESSIONS
+    ? "Patterns show up after " + MIN_INSIGHT_SESSIONS + " sessions."
+    : null;
 }
 
 /** "Push-ups · best set 32 · Mon 24 Nov", newest records first, at most [limit]. */

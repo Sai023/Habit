@@ -16,6 +16,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { exerciseLog } from "../workout.js";
 import * as fmt from "./format.js";
 import { dateBadge, setsLine } from "./workouthistory.js";
@@ -27,8 +28,8 @@ function unitSuffix(unit) {
   return unit === "s" ? "s" : unit === "min" ? " min" : unit === "rounds" ? " rounds" : "";
 }
 
-export function openExerciseSheet(host, { state, me, today, exerciseId, onOpenWorkout, onDone }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone() });
+export function openExerciseSheet(host, { state, me, today, exerciseId, onOpenWorkout, onDone, v2 = false }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
   const log = exerciseLog(state, me, exerciseId, today);
   const unit = log.unit;
   const total = (n) => n + (unit === "reps" ? " reps" : unitSuffix(unit));
@@ -43,19 +44,35 @@ export function openExerciseSheet(host, { state, me, today, exerciseId, onOpenWo
     );
   }
 
+  /** One bar's figure in words, for the line under the v2 chart and for a pointer's tooltip. */
+  const said = (s) => fmt.dayLabel(s.day) + " · " + total(s.total)
+    + (log.bestTotal && s.day === log.bestTotal.day ? " · your best" : "") + (s.short ? " · cut short" : "");
+
   /** The bars: one per session, oldest left, the record's session lit, scaled to the best total. */
   function chart() {
     const series = log.series.slice(-CHART_MAX);
     if (series.length < 2) return null;
     const top = Math.max(...series.map((s) => s.total), 1);
     const bestDay = log.bestTotal ? log.bestTotal.day : null;
+    const barClass = (s) => "i.ex-bar" + (s.day === bestDay ? ".is-best" : "") + (s.day === today ? ".is-today" : "") + (s.short ? ".is-short" : "");
+    const barHeight = (s) => "height:" + Math.max(4, Math.round((s.total / top) * 100)) + "%";
+    // v2: each bar sits in a full-height column, so a thumb has something to hit, and the line
+    // under the chart says the figure for the one tapped or pointed at. It starts on the latest.
+    const readout = v2 ? el("p.ex-readout", { role: "status" }, said(series[series.length - 1])) : null;
+    const column = (s) => {
+      const show = (e) => {
+        readout.textContent = said(s);
+        const all = e.currentTarget.parentNode.children;
+        for (const c of all) c.classList.toggle("is-shown", c === e.currentTarget);
+      };
+      return el("button.ex-col", { type: "button", "aria-label": said(s), onclick: show, onpointerenter: show },
+        el(barClass(s), { style: barHeight(s) }));
+    };
     return el("div.ex-chart",
       // A session cut short is drawn hollow: it is there, because it happened, and it is not a
       // collapse, because it was not a whole day.
-      el("div.ex-bars", series.map((s) => el("i.ex-bar" + (s.day === bestDay ? ".is-best" : "") + (s.day === today ? ".is-today" : "") + (s.short ? ".is-short" : ""), {
-        style: "height:" + Math.max(4, Math.round((s.total / top) * 100)) + "%",
-        title: fmt.dayLabel(s.day) + " · " + total(s.total),
-      }))),
+      el("div.ex-bars", series.map((s) => (v2 ? column(s) : el(barClass(s), { style: barHeight(s), title: fmt.dayLabel(s.day) + " · " + total(s.total) })))),
+      readout,
       el("div.ex-chart-foot",
         el("span", fmt.dayLabel(series[0].day).split(",").slice(1).join("").trim()),
         el("span", log.series.length > CHART_MAX ? "last " + CHART_MAX + " of " + log.series.length : "session totals"),
@@ -92,17 +109,29 @@ export function openExerciseSheet(host, { state, me, today, exerciseId, onOpenWo
   }
 
   function paint() {
+    const title = log.name + (log.rows.length && log.rows[0].perSide ? " · per side" : "");
+    const since = log.rows.length ? "Since " + fmt.dayLabel(log.rows[log.rows.length - 1].day) : null;
+    const hollow = log.series.some((s) => s.short);
     sheet.paint(
-      el("div.form.ex",
-        el("div.sheet-head", el("span.sheet-title", log.name + (log.rows.length && log.rows[0].perSide ? " · per side" : ""))),
-        log.rows.length
-          ? el("p.sheet-now", "Since " + fmt.dayLabel(log.rows[log.rows.length - 1].day) + " \u00b7 bars are session totals \u00b7 gold marks the record"
-              + (log.series.some((s) => s.short) ? " \u00b7 a hollow bar was cut short." : "."))
-          : el("p.sheet-now", "Not done yet."),
+      el("div.form.ex" + (v2 ? ".v2g" : ""),
+        v2
+          ? layerHeader({
+              title,
+              sub: since ? since + " · each bar is one session's total, the bright one your best"
+                + (hollow ? ", a hollow one was cut short" : "") : "Not done yet",
+              onClose: () => sheet.close(), grabber: false,
+            })
+          : [
+              el("div.sheet-head", el("span.sheet-title", title)),
+              since
+                ? el("p.sheet-now", since + " \u00b7 bars are session totals \u00b7 gold marks the record"
+                    + (hollow ? " \u00b7 a hollow bar was cut short." : "."))
+                : el("p.sheet-now", "Not done yet."),
+            ],
         tiles(),
         chart(),
         el("div.ex-list", log.rows.map(row)),
-        el("div.sheet-actions", el("button.ghost", { onclick: () => sheet.close() }, "Close")),
+        v2 ? null : el("div.sheet-actions", el("button.ghost", { onclick: () => sheet.close() }, "Close")),
       ),
     );
   }

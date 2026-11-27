@@ -18,6 +18,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import * as fmt from "./format.js";
 import { endFor } from "../season.js";
 
@@ -41,7 +42,7 @@ const LENGTHS = [
  *
  * Dismissing resolves null. Silence is never consent for something that clears a scoreboard.
  */
-export function seasonSheet(host, { monday, today, weeks: playedWeeks }) {
+export function seasonSheet(host, { monday, today, weeks: playedWeeks, v2 = false }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -50,7 +51,7 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks }) {
       resolve(value);
     };
 
-    const sheet = openSheet(host, { onClose: () => finish(null) });
+    const sheet = openSheet(host, { onClose: () => finish(null), variant: v2 ? "v2" : null });
 
     // Monday and a quarter: the answer a group settling in for the long run wants, so it is the one
     // already selected. The trial run is a deliberate choice rather than the path of least effort.
@@ -71,8 +72,10 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks }) {
 
     function paint() {
       const end = endsOn();
-      sheet.paint(
-        el("div.sheet-head", el("span.sheet-title", "Start a new season")),
+      const parts = [
+        v2
+          ? layerHeader({ title: "Start a new season", onClose: () => sheet.close(), grabber: false })
+          : el("div.sheet-head", el("span.sheet-title", "Start a new season")),
 
         el("p.sheet-now",
           playedWeeks > 0
@@ -131,7 +134,9 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks }) {
             onclick: () => { finish({ from: form.from, weeks: form.weeks }); sheet.close(); },
           }, "Start it"),
         ),
-      );
+      ];
+      if (v2) sheet.paint(el("div.v2g.sn-v2", parts));
+      else sheet.paint(...parts);
     }
 
     paint();

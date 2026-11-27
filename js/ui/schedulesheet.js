@@ -22,6 +22,7 @@
 
 import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
+import { layerHeader } from "./layer.js";
 import { nextCycleDay, CYCLE_DAY_MIN, CYCLE_DAY_MAX } from "../season.js";
 import * as fmt from "./format.js";
 
@@ -33,7 +34,7 @@ import * as fmt from "./format.js";
  * the natural first day of the schedule for a group that wants to finish what it is playing.
  * `every` is the schedule already in force, if any, so changing it starts from its own day.
  */
-export function scheduleSheet(host, { today, after, every, running }) {
+export function scheduleSheet(host, { today, after, every, running, v2 = false }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -42,7 +43,7 @@ export function scheduleSheet(host, { today, after, every, running }) {
       resolve(value);
     };
 
-    const sheet = openSheet(host, { onClose: () => finish(null) });
+    const sheet = openSheet(host, { onClose: () => finish(null), variant: v2 ? "v2" : null });
 
     // The 20th is what the first group asked for and a reasonable middle of the month; an existing
     // schedule's own day when there is one, because "change the schedule" mostly means "move the
@@ -86,8 +87,11 @@ export function scheduleSheet(host, { today, after, every, running }) {
       const short = runIn.from.slice(8) !== String(form.day).padStart(2, "0");
       const starts = startsFor(form.day);
 
-      sheet.paint(
-        el("div.sheet-head", el("span.sheet-title", every ? "Change the schedule" : "Seasons on a schedule")),
+      const title = every ? "Change the schedule" : "Seasons on a schedule";
+      const parts = [
+        v2
+          ? layerHeader({ title, onClose: () => sheet.close(), grabber: false })
+          : el("div.sheet-head", el("span.sheet-title", title)),
 
         el("p.sheet-now",
           "A new season starts on the same day every month, on its own — nobody has to press "
@@ -150,7 +154,9 @@ export function scheduleSheet(host, { today, after, every, running }) {
         }, every
           ? "Start one by hand instead — which ends the schedule →"
           : "Start one by hand instead →"),
-      );
+      ];
+      if (v2) sheet.paint(el("div.v2g.sn-v2", parts));
+      else sheet.paint(...parts);
     }
 
     paint();

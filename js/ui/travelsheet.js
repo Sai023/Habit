@@ -74,6 +74,7 @@ export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) 
         : "Nothing was exempt yet, so nothing changes. You can book it again any time.",
       confirmLabel: running ? "I'm back" : "Cancel it",
       cancelLabel: running ? "Still away" : "Keep it",
+      v2,
     });
     if (!ok) return;
     busy = true; paint();
