@@ -15,6 +15,7 @@ import { targetFor, isTracking, sourceFor, latestGoal } from "../habits.js";
 import { goalToShow } from "../edits.js";
 import { toClock, fromClock } from "./format.js";
 import { caps } from "../bridge.js";
+import { phoneFeeds, bindingToSave, phoneNote } from "../tracking.js";
 import {
   METRIC, AT_MOST, PERIOD, AUTOMATIC_SOURCES, SOURCE, HEALTH_METRICS, PAUSE_METRICS,
   VISIBILITY, sourceForDevice,
@@ -65,12 +66,15 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
     const set = latestGoal(state, habit.habitId, me);
     const current = goalToShow(state, habit, me, habit.createdDay);
     const canAuto = deviceSourceFor(habit.metric) !== SOURCE.MANUAL;
+    // A browser looking at something the phone records shows that, and saving leaves it alone.
+    const phone = phoneFeeds(state, habit, me, caps());
     return {
       habit,
+      phone,
       active: isTracking(state, habit, me),
       // The group agreed WHAT is tracked; how it reaches the log is each person's own answer, and
       // on a phone with a watch it is a different answer from the same person's browser.
-      tracked: canAuto && (firstRun || AUTOMATIC_SOURCES.has(sourceFor(state, habit, me))),
+      tracked: phone || (canAuto && (firstRun || AUTOMATIC_SOURCES.has(sourceFor(state, habit, me)))),
       target: scale ? scale.toInput(current) : current,
       // Mine, not the group's. Falls back to whatever the habit carries from before reminders were
       // personal, so an existing one keeps working until its owner touches this control.
@@ -190,8 +194,9 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
         // it will be applied to is the one who gets to say it.
         couldBeAutomatic(habit.metric) ? el("div.chips.chips-tight",
           el("button.chip" + (r.tracked ? ".on" : ""), {
-            disabled: !canAuto,
-            onclick: () => { if (canAuto) { r.tracked = true; paint(); } },
+            // Still tappable for what the phone records, so "I log it" can be taken back.
+            disabled: !canAuto && !r.phone,
+            onclick: () => { if (canAuto || r.phone) { r.tracked = true; paint(); } },
           }, PAUSE_METRICS.has(habit.metric) ? "Goal Buddy counts it" : "My watch"),
           el("button.chip" + (!r.tracked ? ".on" : ""), {
             onclick: () => { r.tracked = false; paint(); },
@@ -322,6 +327,7 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
   /** The consequence, in the words of somebody about to live with it. */
   function trackingNote(habit, r, canAuto) {
     if (!couldBeAutomatic(habit.metric)) return "You log this one yourself.";
+    if (r.phone) return phoneNote(r.tracked);
     if (!canAuto) {
       return PAUSE_METRICS.has(habit.metric)
         ? "Only Goal Buddy on your phone can count this — here, you log it."
@@ -369,12 +375,13 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
       // Reading the habit's own source instead would bind a web joiner to Health Connect and make
       // every one of their silent days read as a broken watch rather than as a miss — and it would
       // do it inconsistently, depending on whether the first pull had landed.
+      //
+      // The one thing not written is a browser's view of what the phone records: unless "I log it"
+      // was chosen there, that is left as it is. See tracking.js.
       for (const r of rows) {
         if (!r.active) continue;
-        await bindSource(
-          r.habit.habitId,
-          r.tracked ? deviceSourceFor(r.habit.metric) : SOURCE.MANUAL,
-        );
+        const source = bindingToSave({ here: deviceSourceFor(r.habit.metric), auto: r.tracked, phone: r.phone });
+        if (source) await bindSource(r.habit.habitId, source);
       }
       saved = true;
       sheet.close();

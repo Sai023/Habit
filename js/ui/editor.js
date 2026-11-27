@@ -16,6 +16,7 @@ import { goalToShow, habitFields, matchRetired } from "../edits.js";
 import { countHabitLogs } from "../roster.js";
 import { uuid } from "../id.js";
 import { caps } from "../bridge.js";
+import { phoneFeeds, bindingToSave, phoneNote } from "../tracking.js";
 import {
   categoryFor, CATEGORY_LABEL, CATEGORY_ICON, CATEGORY_WEIGHT, CATEGORY_ORDER,
 } from "../score.js";
@@ -188,9 +189,10 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
   const existing = habitId ? state.habits.get(habitId) : null;
   const type0 = existing ? typeOf(existing) : TYPES[0];
+  const startId = habitId || uuid();
 
   const form = {
-    habitId: habitId || uuid(),
+    habitId: startId,
     isNew: !existing,
     name: existing?.name || "",
     type: type0,
@@ -212,10 +214,11 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     // how every quiet day this member ever has is judged, and the leaderboard is built on that.
     //
     // Starts from what this device can do, narrowed by what was already recorded for this member.
-    // Never true when the device cannot actually deliver it, whatever the group's default says —
-    // otherwise a browser would open showing "My watch" selected and greyed out at once.
-    tracked: canTrackAutomatically(type0)
-      && (existing ? AUTOMATIC_SOURCES.has(sourceFor(state, existing, me)) : true),
+    // The group's default alone never makes it true on a device that cannot deliver it. The one
+    // exception is a browser looking at something the phone records: that opens as chosen, and
+    // can still be tapped — see tracking.js.
+    tracked: phoneHas(type0, startId) || (canTrackAutomatically(type0)
+      && (existing ? AUTOMATIC_SOURCES.has(sourceFor(state, existing, me)) : true)),
     taper: !!existing?.taper,
     days: Array.isArray(existing?.days) && existing.days.length ? [...existing.days] : [1, 2, 3, 4, 5, 6, 7],
     tz: existing?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -229,6 +232,15 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   function deviceSource(type) {
     const c = caps();
     return sourceForDevice(type.metric, { pause: c.embedded, health: c.healthConnect });
+  }
+
+  /** Whether this is a browser and my phone records the habit as it would be saved. */
+  function phoneHas(type, id) {
+    const shape = existing && existing.metric === type.metric ? existing : {
+      habitId: id, metric: type.metric, direction: type.direction,
+      source: sourceForDevice(type.metric, { pause: true, health: true }),
+    };
+    return phoneFeeds(state, shape, me, caps());
   }
 
   /** What this device is even capable of, which is not the same as what you have chosen. */
@@ -264,7 +276,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     if (!couldBeAutomatic(type.metric)) {
       return el("div.chips", el("button.chip.on", { disabled: true }, "You log it"));
     }
-    const can = canTrackAutomatically(type);
+    const can = canTrackAutomatically(type) || phoneHas(type, form.habitId);
     return el("div.chips",
       el("button.chip" + (form.tracked ? ".on" : ""), {
         disabled: !can,
@@ -283,6 +295,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
   /** Why the choice matters, said in terms of the consequence rather than the mechanism. */
   function trackingNote(type) {
+    if (couldBeAutomatic(type.metric) && phoneHas(type, form.habitId)) return phoneNote(form.tracked);
     if (couldBeAutomatic(type.metric) && !canTrackAutomatically(type)) {
       return PAUSE_METRICS.has(type.metric)
         ? "Only Goal Buddy on your phone can count this, and you're not in it right now — so this one "
@@ -340,7 +353,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
             // against a savings target is how you get asked about it every morning.
             form.type = x;
             form.target = toInput(x, x.start);
-            form.tracked = canTrackAutomatically(x);
+            form.tracked = phoneHas(x, form.habitId) || canTrackAutomatically(x);
             paint();
           },
         }, x.icon + " " + x.label))),
@@ -421,7 +434,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     if (x.key === form.type.key) return; // re-tapping the current one would wipe what you typed
     form.type = x;
     form.target = toInput(x, x.start);
-    form.tracked = canTrackAutomatically(x);
+    form.tracked = phoneHas(x, form.habitId) || canTrackAutomatically(x);
     paint();
   }
 
@@ -436,7 +449,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   /** "How yours is recorded", asked once, when the habit is made. Later it lives in My goal. */
   function trackingV2(t) {
     if (!couldBeAutomatic(t.metric)) return el("p.ed-hint.ed-mine", trackingNote(t));
-    const can = canTrackAutomatically(t);
+    const can = canTrackAutomatically(t) || phoneHas(t, form.habitId);
     const auto = PAUSE_METRICS.has(t.metric) ? "Goal Buddy counts it"
       : deviceSource(t) === SOURCE.PHONE ? "Estimate it for me" : "My watch";
     return [
@@ -624,8 +637,12 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
         // The binding is this member's own answer, and now it is the one they actually gave. It is
         // written on every save rather than only on the first, because changing your mind about how
-        // a habit is fed is exactly the kind of thing people do in an edit screen.
-        await bindSource(form.habitId, form.tracked ? deviceSource(t) : SOURCE.MANUAL);
+        // a habit is fed is exactly the kind of thing people do in an edit screen. A browser
+        // leaves what the phone records alone unless "I log it" was chosen — see tracking.js.
+        const source = bindingToSave({
+          here: deviceSource(t), auto: form.tracked, phone: phoneHas(t, form.habitId),
+        });
+        if (source) await bindSource(form.habitId, source);
       }
       saved = true;
       sheet.close();
