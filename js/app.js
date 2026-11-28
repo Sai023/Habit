@@ -227,6 +227,14 @@ const onOpenFocus = guard("focus", async () => {
   }
 });
 
+/** Settings at Focus hours, from the Locked apps charts. */
+const onOpenFocusHours = guard("focus hours", async () => {
+  const { openFocusHours } = await import("./bridge.js");
+  if (!openFocusHours()) {
+    showProblem("Couldn't open Focus hours from here.");
+  }
+});
+
 /**
  * Read the sensors and push, now.
  *
@@ -647,8 +655,9 @@ const onHabitDetail = guard("habit detail", async (habitId) => {
     onWorkout: isDemo ? null : onWorkout, onChooseProgram: isDemo ? null : onChooseProgram, onHistory,
     onOpenWorkout,
     // The v2 layer, with the phone's own minutes for the screen-time habit (local, never logged).
-    v2: ui.v2, phoneToday: shellToday().phoneToday, now: Date.now(),
+    v2: ui.v2, phoneToday: shellToday().phoneToday, phoneHistory: shellToday().phoneHistory, now: Date.now(),
     onOpenFocus: caps().focusSettings && !isDemo ? onOpenFocus : null,
+    onOpenFocusHours: caps().focusHoursLink && !isDemo ? onOpenFocusHours : null,
     onDone: () => refresh(),
   });
 });

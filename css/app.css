@@ -184,7 +184,8 @@
    kept for a ceiling actually broken. A floor day that fell short simply sits lower and paler under
    the goal line, the same rule Today follows. Text stays in the two text colours throughout. */
 .hd.hd-v2 { gap: 0; padding: 0; }
-.hd-v2 .sec-title { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 28px 0 12px; border: 0; padding: 0; }
+/* .hd.hd-v2, so the older page's section rule further down does not win on order. */
+.hd.hd-v2 .sec-title { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 28px 0 12px; border: 0; padding: 0; }
 .hd-v2 .hd-chart-wrap { margin: 24px 0 0; }
 .hd-v2 .hd-seg { background: var(--bg); padding: 3px; }
 .hd-v2 .hd-seg-btn { font-size: var(--fs-small); padding: 6px 14px; }
@@ -232,6 +233,7 @@
 .hd-v2 .hd-rung { background: none; }
 .hd-v2 .hd-person { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; box-shadow: none; }
 .hd-v2 .hd-person:last-child { border-bottom: 0; }
+.hd.hd-v2 .hd-person.is-leader { box-shadow: none; }
 .hd-v2 .hd-person-name { font-size: var(--fs-body); font-weight: 500; }
 .hd-v2 .hd-person.is-me .hd-person-name { font-weight: 700; }
 .hd-v2 .hd-person-bar { height: 6px; background: var(--surface-hi); }
@@ -247,6 +249,26 @@
 .v2-budget.is-over > i { background: var(--danger); }
 .v2-budget-cap { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--fs-small); color: var(--dim); }
 .v2-budget-cap b { color: var(--text); font-weight: 700; }
+
+/* The Locked apps record below today: by hour of day, the week, and the time kept. One series in
+   the neutral, the busiest hour in the habit's own colour. */
+.la-history { margin-top: 26px; }
+.la-history .v2-sec-head { margin-top: 22px; }
+.la-hours { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line); }
+.la-hour { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; min-width: 0; height: 100%; padding: 0; margin: 0; background: none; border: 0; border-radius: 0; cursor: pointer; }
+.la-hour > i { display: block; width: 100%; max-width: 14px; border-radius: 4px 4px 0 0; background: var(--chart-neutral); }
+.la-hour.is-peak > i { background: var(--c, var(--teal)); }
+.la-hour.is-shown > i { filter: brightness(1.35); }
+.la-axis { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 4px; font-size: var(--fs-micro); color: var(--dim); }
+.la-readout { margin-top: 6px; }
+.la-nudge { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-hi); }
+.la-nudge p { margin: 0; font-size: var(--fs-small); line-height: 18px; }
+.la-nudge .v2-quiet { margin-top: 10px; background: var(--bg); }
+.la-saved { margin-top: 18px; }
+.la-saved-figure { margin: 0; }
+.la-saved-figure b { font-size: var(--fs-title); line-height: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.la-saved-figure span { font-size: var(--fs-small); color: var(--dim); }
+.la-saved .v2-note { margin-top: 4px; }
 .v2-apps { margin-top: 28px; }
 .v2-sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .v2-sec-head b { font-size: var(--fs-body); font-weight: 700; }

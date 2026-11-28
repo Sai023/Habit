@@ -50,6 +50,7 @@ import { AT_MOST, AGGREGATE, METRIC, PERIOD, AUTOMATIC_SOURCES } from "../schema
 import { categoryFor } from "../score.js";
 import { pendingGoal } from "../edits.js";
 import { habitSub, habitPills, lastEntryAt, lockedApps, coachLine } from "../habitlayer.js";
+import { hoursChart, focusNudge, weekFigures, timeSaved, HOUR_AXIS } from "../lockedv2.js";
 import { layerHeader } from "./layer.js";
 import { medal } from "./medal.js";
 import { emblemFor, STREAK_MATERIALS } from "../awardsv2.js";
@@ -109,7 +110,7 @@ export function openHabitDetail(host, {
   state, habit, me, today, onLog, onEdit, onGoals = null, onDone, onWorkout, onChooseProgram, onOpenWorkout = null, onHistory = null,
   // The v2 layer: the same screen in the layered frame, plus a header line, timestamped pills and,
   // for screen time, today's budget and the apps behind it from this phone. See habitlayer.js.
-  v2 = false, phoneToday = null, onOpenFocus = null, now = Date.now(),
+  v2 = false, phoneToday = null, phoneHistory = null, onOpenFocus = null, onOpenFocusHours = null, now = Date.now(),
 }) {
   const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
 
@@ -709,6 +710,59 @@ export function openHabitDetail(host, {
   }
 
   /**
+   * Below today: when the slowed apps are reached for, the last week, and about how long the
+   * unopened pauses would have taken. All from this phone, sent by the shell (7.10 and later).
+   */
+  function lockedHistory() {
+    if (habit.metric !== METRIC.SCREEN_MINUTES || !phoneHistory) return null;
+    const chart = hoursChart(phoneHistory);
+    const week = weekFigures(phoneHistory);
+    const saved = timeSaved(phoneHistory);
+    if (!chart && !week) return null;
+    const nudge = focusNudge(phoneHistory, chart);
+    return el("div.la-history",
+      chart
+        ? [
+            el("div.v2-sec-head", el("b", "When you reach for them"), el("span", "by hour of day")),
+            hourColumns(chart),
+            nudge
+              ? el("div.la-nudge", el("p", nudge.text),
+                  onOpenFocusHours
+                    ? el("button.v2-quiet", { type: "button", onclick: () => { sheet.close(); onOpenFocusHours(); } }, nudge.button)
+                    : null)
+              : null,
+          ]
+        : null,
+      week
+        ? [
+            el("div.v2-sec-head", el("b", "Last 7 days")),
+            el("div.v2-stats", week.map((w) => el("div.v2-stat", el("b", w.figure), el("span", w.label)))),
+          ]
+        : null,
+      saved ? el("div.la-saved", el("p.la-saved-figure", el("b", saved.figure), el("span", " saved")), el("p.v2-note", saved.note)) : null,
+      el("p.v2-note", "From this phone only. None of it goes to the group."),
+    );
+  }
+
+  /** Twenty-four columns, the busiest one coloured; tapping or hovering one says what it holds. */
+  function hourColumns(chart) {
+    const readout = el("p.ex-readout.la-readout", chart.shown);
+    const cols = chart.values.map((n, h) => {
+      const show = () => {
+        cols.forEach((c) => c.classList.toggle("is-shown", c === cols[h]));
+        readout.textContent = chart.readout(h);
+      };
+      return el("button.la-hour" + (h === chart.peak ? ".is-peak" : ""), {
+        type: "button", "aria-label": chart.readout(h), onclick: show, onmouseenter: show, onfocus: show,
+      }, el("i", { style: "height:" + (n ? Math.max(3, (n / chart.max) * 100).toFixed(1) : 0) + "%" }));
+    });
+    return el("div.la-chart",
+      el("div.la-hours", { role: "group", "aria-label": chart.summary }, cols),
+      el("div.la-axis", HOUR_AXIS.map((t) => el("span", t))),
+      readout);
+  }
+
+  /**
    * v2: the program lives on the Workouts layer (today's session, every session, the records, the
    * log, changing it), so here it is one card that says what is waiting there and a way in.
    */
@@ -766,6 +820,7 @@ export function openHabitDetail(host, {
               el("span.hd-flag-k", WEEKDAY_FULL[worst.index] + "s are hardest"),
               el("span", "met " + Math.round(worst.rate * 100) + "%, against " + Math.round(worst.restRate * 100) + "% on the rest"))
           : null,
+        lockedHistory(),
         programV2(),
         ladder(),
         group(),

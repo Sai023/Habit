@@ -34,17 +34,20 @@ let capabilities = {
   // Hosted as a native tab rather than opened in a browser. Drives one thing only: the app stops
   // drawing its own bottom bar, because the shell is already drawing one.
   embedded: false,
+  // Whether openFocusHours() goes anywhere (7.10 and later).
+  focusHoursLink: false,
 };
 /**
  * What the shell said about this phone the last time it announced itself (it re-announces on every
  * resume): whether Pause can watch, and today's minutes per slowed app. State rather than a
  * capability, so it lives apart from `capabilities`, and it is LOCAL: the app names in phoneToday
  * are what the sharing promise keeps on the phone, so they are drawn and never written to the log.
- * Null from a shell too old to send them, which is not the same as Pause being off.
+ * Null from a shell too old to send them, which is not the same as Pause being off. phoneHistory is
+ * the same kind of thing, further back: totals by hour and over the week, for the charts.
  */
-let shellNow = { pause: null, phoneToday: null, at: 0 };
+let shellNow = { pause: null, phoneToday: null, phoneHistory: null, at: 0 };
 
-/** The latest { pause, phoneToday, at } from the shell. See shellNow. */
+/** The latest { pause, phoneToday, phoneHistory, at } from the shell. See shellNow. */
 export function shellToday() {
   return shellNow;
 }
@@ -76,6 +79,21 @@ export function readPhoneToday(raw) {
     breathingScreens: n(raw.breathingScreens),
     opens: n(raw.opens),
     walkedAway: n(raw.walkedAway),
+  };
+}
+
+/** The record behind the Locked apps charts, cleaned: 24 hours of counts, or nothing at all. */
+export function readPhoneHistory(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.hours) || raw.hours.length !== 24) return null;
+  const n = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Math.round(Number(x))) : 0);
+  const minute = (x) => Math.min(1439, n(x));
+  const week = raw.week && typeof raw.week === "object" ? raw.week : {};
+  const focus = raw.focus && typeof raw.focus === "object" ? raw.focus : {};
+  return {
+    hours: raw.hours.map(n),
+    week: { reached: n(week.reached), opened: n(week.opened) },
+    visitMinutes: n(raw.visitMinutes) || null,
+    focus: { on: focus.on === true, start: minute(focus.start), end: minute(focus.end) },
   };
 }
 
@@ -173,11 +191,15 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate, on
         // The shell's third tab is this page's Me (7.9 and later). Before that, Me is reached from
         // the menu and needs its own way back.
         meTab: !!info.meTab,
+        focusHoursLink: !!info.focusHoursLink,
         native: true,
       };
       // Not capabilities: what the phone is doing now. Read here for the same reason as above, or
       // they are dropped. See shellNow.
-      shellNow = { pause: readPause(info.pause), phoneToday: readPhoneToday(info.phoneToday), at: Date.now() };
+      shellNow = {
+        pause: readPause(info.pause), phoneToday: readPhoneToday(info.phoneToday),
+        phoneHistory: readPhoneHistory(info.phoneHistory), at: Date.now(),
+      };
       onReady(info.setup || null);
       onChange();
     },
@@ -391,6 +413,11 @@ export function openSettings() {
  */
 export function openFocus() {
   return call("openFocus", {});
+}
+
+/** Settings at Focus hours. Only offered where caps().focusHoursLink is true. */
+export function openFocusHours() {
+  return call("openFocusHours", {});
 }
 
 /**
