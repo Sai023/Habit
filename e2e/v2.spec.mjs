@@ -1,0 +1,82 @@
+// v2.spec.mjs — the same seam as smoke.spec.mjs, for the new screens (?v2=1).
+//
+// The new screens are built to become the default, and until now nothing opened them in a browser:
+// their words are tested in test/, but whether any of it reaches the screen was not.
+
+import { test, expect } from "@playwright/test";
+
+const DEMO = "/?demo=1&v2=1";
+
+// Drawn for a phone, so tested at one.
+test.use({ viewport: { width: 390, height: 844 } });
+
+let errors;
+
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on("pageerror", (err) => { throw new Error(`Uncaught page error: ${err.message}`); });
+  page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
+});
+
+test.afterEach(() => {
+  expect(errors, `console errors:\n${errors.join("\n")}`).toEqual([]);
+});
+
+const tab = (page, name) => page.locator("nav.nav .nav-btn", { hasText: name });
+const row = (page, name) => page.locator(".v2-row-main", { hasText: name });
+const sheetTitle = (page) => page.locator(".sheet-layer .v2-head-title");
+
+test("new screens: the demo boots and Today shows real engine output", async ({ page }) => {
+  await page.goto(DEMO);
+
+  await expect(page).toHaveTitle(/Goal Buddy/);
+  await expect(page.locator(".v2-dial-n")).toHaveText(/^\d+$/);
+  await expect(page.locator(".v2-dial-of")).toContainText("of 100 today");
+  // Names from demo.js's fixture, through replay() and the Today model.
+  for (const name of ["Steps", "Vape puffs", "Locked apps"]) await expect(row(page, name)).toBeVisible();
+});
+
+test("new screens: Today, Board and Me each draw", async ({ page }) => {
+  await page.goto(DEMO);
+
+  await tab(page, "Board").click();
+  await expect(tab(page, "Board")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".v2-race-title")).toBeVisible();
+  await expect(page.locator(".v2-lane").first()).toBeVisible();
+  await expect(page.locator(".v2-moments")).toBeVisible();
+
+  await tab(page, "Me").click();
+  await expect(tab(page, "Me")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".v2-me-level-title")).toContainText("Level");
+  await expect(page.getByText("Weekly points", { exact: true })).toBeVisible();
+
+  await tab(page, "Today").click();
+  await expect(page.locator(".v2-dial")).toBeVisible();
+});
+
+test("new screens: the score breakdown and a habit page open and close", async ({ page }) => {
+  await page.goto(DEMO);
+
+  await page.locator(".v2-dial").click();
+  await expect(sheetTitle(page)).toContainText("of 100");
+  await page.locator(".sheet-layer .v2-close").click();
+  await expect(page.locator(".sheet-layer")).toHaveCount(0);
+
+  await row(page, "Locked apps").click();
+  await expect(sheetTitle(page)).toHaveText("Locked apps");
+  await page.locator(".sheet-layer .v2-close").click();
+  await expect(page.locator(".sheet-layer")).toHaveCount(0);
+});
+
+test("new screens: a write in the demo is refused with a clear message, not silently", async ({ page }) => {
+  await page.goto(DEMO);
+
+  // The new habit pages offer no logging in the demo; the Board's nudge is a write it does offer.
+  // Lerato's sleep is typed in by hand and never is, so there is always somebody to nudge.
+  await tab(page, "Board").click();
+  await page.locator(".v2-moments button", { hasText: "Nudge" }).first().click();
+
+  const banner = page.getByRole("alert");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("This is example data");
+});
