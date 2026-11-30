@@ -787,12 +787,22 @@ function onBoardView(view) {
   paint();
 }
 
-function onTab(tab) {
+/**
+ * Show [tab]. The tabs share one page, so a different one would open wherever the last had been
+ * scrolled to: it starts at its top instead. Naming the tab already on screen leaves it where it is.
+ */
+function showTab(tab) {
+  const changed = tab !== ui.tab;
   ui.tab = tab;
+  paint();
+  if (changed) window.scrollTo(0, 0);
+}
+
+function onTab(tab) {
   const url = new URL(location.href);
   url.searchParams.set("tab", tab);
   history.replaceState(null, "", url); // survives a reload without stacking history entries
-  paint();
+  showTab(tab);
 }
 
 
@@ -1141,9 +1151,8 @@ async function boot() {
       // Pause's Settings handing over to the page's own screens (7.9): the group, and an invite.
       // Held until there is a group to show if the page has only just loaded.
       if (tab === "group" || tab === "invite") { pageAsked = tab; openAskedPage(); return; }
-      ui.tab = tab;
       ui.reordering = false;
-      paint();
+      showTab(tab);
     },
   });
 
