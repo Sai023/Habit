@@ -712,8 +712,18 @@
 /* ---- Settings: the group, this phone and the app, in one searchable screen ---- */
 /* A steady height, so a search that narrows the list does not slide the search box down. */
 .sheet.v2-settings-sheet { min-height: min(88vh, 100%); }
-.v2-set-search { width: 100%; height: 46px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-body); }
+/* The search stays at the top while the list scrolls under it, so it is never a long way off. */
+/* It sticks flush to the sheet's edge (the sheet has 10px of padding above it), or scrolled rows peek out above it. */
+.v2-set-searchbar { position: sticky; top: -10px; z-index: 2; padding: 12px 0 10px; background: var(--surface); }
+.v2-set-search { display: block; width: 100%; height: 46px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-body); }
 .v2-set-search::placeholder { color: var(--dim); }
+/* Said to a screen reader, never drawn. */
+.v2-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Text wraps rather than being cut off, so a long habit name and a larger text size both stay whole. */
+.v2-settings .v2-list-text b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
+.v2-settings .v2-list-text span { overflow-wrap: anywhere; line-height: 1.35; }
+.v2-settings .v2-list-value { max-width: 45%; text-align: right; overflow-wrap: anywhere; }
+.v2-head-title:focus { outline: none; }
 .v2-set-status { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: var(--r); background: var(--bg); text-align: left; }
 .v2-set-status-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
 .v2-set-status.is-warn { background: rgba(240, 180, 41, 0.12); box-shadow: inset 0 0 0 1px var(--amber); }
@@ -724,7 +734,9 @@
 .v2-set-results { margin-top: 10px; }
 .v2-set-go { flex: none; display: grid; color: var(--dim); }
 .v2-set-row.is-danger b { color: var(--danger); }
-.v2-set-none { margin: 28px 0 0; font-size: var(--fs-small); color: var(--dim); text-align: center; }
+.v2-set-none { margin: 28px 0 0; font-size: var(--fs-small); line-height: 1.4; color: var(--dim); text-align: center; overflow-wrap: anywhere; }
+.v2-set-none p { margin: 0 0 8px; }
+.v2-set-hint { margin: 14px 0 0; font-size: var(--fs-small); color: var(--dim); }
 /* The back arrow of a page inside a layer, level with the title beside it. */
 .v2-head .v2-top-back { margin-top: -6px; }
 

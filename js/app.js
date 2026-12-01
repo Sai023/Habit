@@ -580,7 +580,9 @@ function settingsData() {
 }
 
 function updateSettings() {
-  if (settingsScreen && ctx) settingsScreen.update(settingsData());
+  if (!settingsScreen || !ctx) return;
+  // This runs at the end of every repaint, so Settings going wrong must never take the app with it.
+  try { settingsScreen.update(settingsData()); } catch (err) { console.warn("[settings]", err); }
 }
 
 /** One page of the phone's own settings, opened over this screen. */

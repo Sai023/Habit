@@ -79,8 +79,11 @@ let openCount = 0;
  * `onBack` is for a sheet with steps of its own (Settings: a search, a page inside it). Back and
  * Escape call it first, and close the sheet only when it returns false. The backdrop, the drag and
  * the close button still close outright.
+ *
+ * `label` names the sheet to a screen reader and marks it as a dialog, so what is behind it is set
+ * aside while it is open. Without one, the sheet is as it always was.
  */
-export function openSheet(host = document.body, { onClose, variant = null, onBack = null } = {}) {
+export function openSheet(host = document.body, { onClose, variant = null, onBack = null, label = null } = {}) {
   let closed = false;
   openCount++;
   if (openCount === 1) setSheetOpen(true);
@@ -153,7 +156,8 @@ export function openSheet(host = document.body, { onClose, variant = null, onBac
     const scrolled = before ? before.scrollTop : 0;
     // [variant] is one extra class on the panel ("v2" for the layered screens), so a v2 sheet keeps
     // this component's drag, Back and visibility checks and only looks different.
-    render(layer, el("div.sheet" + (variant ? "." + variant : ""), el("div.sheet-grip"), ...children));
+    const named = label ? { role: "dialog", "aria-modal": "true", "aria-label": label } : null;
+    render(layer, el("div.sheet" + (variant ? "." + variant : ""), named, el("div.sheet-grip"), ...children));
     if (scrolled > 0) {
       const after = layer.querySelector(".sheet");
       if (after) after.scrollTop = scrolled;

@@ -7,7 +7,7 @@
 import { el, render } from "../dom.js";
 import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
-import { settingsModel, searchSettings } from "../settings.js";
+import { settingsModel, searchSettings, searchClosest } from "../settings.js";
 import { groupSub, habitRows, retiredRows, peopleRows } from "../groupv2.js";
 import { duplicateGroups, mergeTarget, countMemberLogs } from "../roster.js";
 import { habitHues, hueClass } from "../habitcolour.js";
@@ -27,6 +27,12 @@ function chevron() {
 
 const dot = (hue) => (hue ? el("i.v2-dot." + hueClass(hue), { "aria-hidden": "true" }) : null);
 
+/** The first characters of a long query, whole characters only, so an emoji is never split. */
+const shorten = (text, n = 30) => {
+  const chars = [...text];
+  return chars.length > n ? chars.slice(0, n).join("") + "…" : text;
+};
+
 /**
  * [data] is settingsModel's input: { state, me, today, caps, phone, pause }.
  * [actions]: goals(habitId|null), editHabit(habitId|null), invite(), merge(from, into),
@@ -38,14 +44,26 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
   let page = "main";       // main | people | retired | shared
   let query = "";
   let list = null;         // what search redraws on the main page; the box above it is left alone
+  let box = null;          // the search box, so clearing can put the cursor back in it
+  let note = null;         // what a screen reader is told about the results
   let mainScroll = 0;      // where the main page was read to, for coming back to it
 
   const sheet = openSheet(host, {
     variant: "v2.v2-settings-sheet",
+    label: "Settings",
     onBack: stepBack,
     onClose: () => { if (onClosed) onClosed(); },
   });
   const panel = () => sheet.layer.querySelector(".sheet");
+  const announce = (text) => { if (note) note.textContent = text; };
+
+  /** Where a screen reader starts reading: the title of whatever is now on show. */
+  function focusTitle() {
+    const title = sheet.layer.querySelector(".v2-head-title");
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }
 
   /** Back and Escape leave a page, then clear the search; only then do they close the screen. */
   function stepBack() {
@@ -58,7 +76,15 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
     if (page === "main" && panel()) mainScroll = panel().scrollTop;
     page = to;
     paint();
+    focusTitle();
     if (panel()) panel().scrollTop = to === "main" ? mainScroll : 0;
+  }
+
+  function clearSearch() {
+    query = "";
+    if (box) box.value = "";
+    fill();
+    if (box) box.focus();
   }
 
   /** What a tapped row does: a page in here, a switch of screens, or something the app opens. */
@@ -92,19 +118,39 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
     el("span.v2-list-text", el("b", s.title), s.sub ? el("span", s.sub) : null),
     chevron()));
 
-  /** The list under the search box: every section, or what answers the search. */
+  /**
+   * The list under the search box: every section, or what answers the search. Nothing with every
+   * word shows the closest, said to be so; nothing at all says so and offers the way back.
+   */
   function fill() {
     const model = settingsModel(now);
-    if (!query.trim()) {
+    const asked = query.trim();
+    if (!asked) {
+      announce("");
       render(list, statusEl(model.status), model.sections.map((s) => el("section.v2-set-section",
-        s.title ? el("div.v2-sec-head", el("b", s.title)) : null,
+        s.title ? el("div.v2-sec-head", el("b", { role: "heading", "aria-level": "3" }, s.title)) : null,
         el("div.v2-list", s.rows.map((r) => rowEl(r))))));
       return;
     }
     const found = searchSettings(model.index, query);
-    render(list, found.length
-      ? el("div.v2-list.v2-set-results", found.map((entry) => rowEl(entry, entry.path)))
-      : el("p.v2-set-none", { role: "status" }, "No settings match “" + query.trim() + "”."));
+    if (found.length) {
+      announce(found.length === 1 ? "1 setting found" : found.length + " settings found");
+      render(list, el("div.v2-list.v2-set-results", found.map((entry) => rowEl(entry, entry.path))));
+      return;
+    }
+    const close = searchClosest(model.index, query);
+    if (close.length) {
+      announce("No exact match. " + close.length + " closest " + (close.length === 1 ? "setting" : "settings") + " shown");
+      render(list,
+        el("p.v2-set-hint", "Closest matches"),
+        el("div.v2-list.v2-set-results", close.map((entry) => rowEl(entry, entry.path))));
+      return;
+    }
+    announce("No settings match");
+    render(list, el("div.v2-set-none",
+      el("p", "No settings match “" + shorten(asked) + "”"),
+      el("p", "Try one word, like “invite” or “travel”."),
+      el("button.v2-link", { type: "button", onclick: clearSearch }, "Clear search")));
   }
 
   const groupName = () => (now.state.meta && now.state.meta.name) || "Your group";
@@ -112,13 +158,26 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
 
   function mainPage() {
     list = el("div.v2-set-list");
-    const input = el("input.v2-set-search", {
+    note = el("p.v2-sr", { role: "status", "aria-live": "polite" });
+    box = el("input.v2-set-search", {
       type: "search", "aria-label": "Search settings", placeholder: "Search settings",
       autocomplete: "off", enterkeyhint: "search", value: query,
-      oninput: (e) => { query = e.target.value; fill(); },
+      oninput: (e) => {
+        query = e.target.value;
+        fill();
+        // A new search starts at its best answer, not wherever the list happened to be scrolled to.
+        if (panel()) panel().scrollTop = 0;
+      },
+      // Enter is "done typing": the keyboard goes, and the answers stay.
+      onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
     });
     fill();
-    return [layerHeader({ title: "Settings", sub: subTitle(), onClose: () => sheet.close(), grabber: false }), input, list];
+    return [
+      layerHeader({ title: "Settings", sub: subTitle(), onClose: () => sheet.close(), grabber: false }),
+      el("div.v2-set-searchbar", box),
+      note,
+      list,
+    ];
   }
 
   // ---- the pages inside it ----------------------------------------------------
@@ -183,7 +242,9 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
   /** "Edit a shared habit" found by search: which one? */
   function sharedList() {
     const hues = habitHues(now.state);
-    return el("div.v2-list", habitRows(now.state, now.me, now.today).map((h) => el("button.v2-list-row.v2-set-row", {
+    const rows = habitRows(now.state, now.me, now.today);
+    if (!rows.length) return el("p.v2-set-none", "No habits yet. Add the first one from Settings.");
+    return el("div.v2-list", rows.map((h) => el("button.v2-list-row.v2-set-row", {
       type: "button", "data-habit": h.habitId, onclick: () => actions.editHabit(h.habitId),
     },
       dot(hues.get(h.habitId)),
@@ -221,5 +282,6 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
   }
 
   paint();
+  focusTitle();
   return { update, close: sheet.close };
 }
