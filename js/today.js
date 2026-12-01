@@ -220,5 +220,5 @@ export function todayModel(state, me, today, now = Date.now()) {
     .filter((h) => isTracking(state, h, me))
     .map((h) => cardModel(state, me, today, h, prices.get(h.habitId)));
 
-  return { hero, attributes, cards };
+  return { hero, attributes, cards, scored };
 }

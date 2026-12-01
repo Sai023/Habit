@@ -169,8 +169,10 @@ function remember(memo, key, value) {
   return value;
 }
 
-export function habitScore(state, habit, memberId, day, today = null, memo = null) {
+export function habitScore(state, habit, memberId, day, today = null, memo = null, loggedClean = false) {
   const key = periodKey(day, habit.period, habit.monthStart);
+  // A what-if answer is never remembered, nor answered from memory.
+  if (loggedClean) memo = null;
 
   // A habit's score is a fact about its PERIOD, not about the day you asked on. Every day of a
   // month returns the same answer for a monthly habit — same key, same target, same value, same
@@ -213,7 +215,9 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
   if (status === EXEMPT) return remember(memo, memoKey, out);
 
   const target = targetFor(state, habit, memberId, periodEnd(key, habit.period, habit.monthStart), opensOn);
-  const value = valueForPeriod(state, habit, memberId, key);
+  const value = loggedClean && habit.period === PERIOD.DAY
+    ? (habit.direction === AT_MOST ? 0 : target)
+    : valueForPeriod(state, habit, memberId, key);
   out.value = value;
   out.target = target;
 
@@ -308,11 +312,11 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
  * A category with nothing being asked of it is not in the result. That is what makes the day add
  * up to a hundred rather than to "a hundred minus whatever you do not happen to track".
  */
-export function categoryScores(state, memberId, day, today = null, memo = null) {
+export function categoryScores(state, memberId, day, today = null, memo = null, clean = null) {
   const buckets = new Map();
 
   for (const habit of state.habits.values()) {
-    const scored = habitScore(state, habit, memberId, day, today, memo);
+    const scored = habitScore(state, habit, memberId, day, today, memo, !!clean && clean.has(habit.habitId));
     const category = categoryFor(habit);
     if (!buckets.has(category)) buckets.set(category, { category, habits: [], score: 0, eligible: false });
     const bucket = buckets.get(category);
@@ -346,8 +350,10 @@ export function categoryScores(state, memberId, day, today = null, memo = null) 
  * running four — and a rest day moves weight around without ever handing out points for resting,
  * because the categories that remain still have to be earned.
  */
-export function dayScore(state, memberId, day, today = null, memo = null) {
-  const buckets = categoryScores(state, memberId, day, today, memo);
+export function dayScore(state, memberId, day, today = null, memo = null, clean = null) {
+  // `clean`, a Set of habit ids, scores those daily habits as if logged clean on this day: nothing
+  // against a limit, the target for a goal to reach. It is how Today can say what a log would make it.
+  const buckets = categoryScores(state, memberId, day, today, memo, clean);
   const live = [...buckets.values()].filter((b) => b.eligible);
   const total = live.reduce((sum, b) => sum + CATEGORY_WEIGHT[b.category], 0);
 

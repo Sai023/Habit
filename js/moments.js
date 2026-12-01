@@ -9,18 +9,13 @@
 //
 // Social only. Nothing here touches a score. Pure and tested; ui/boardv2.js draws the list.
 
-import { value, feedDayLabel } from "./ui/format.js";
+import { value, feedDayLabel, joinNames } from "./ui/format.js";
 import { AGGREGATE, SOURCE } from "./schema.js";
 import { activityItems } from "./activity.js";
 import { dayView } from "./dayview.js";
 
 const nameOf = (state, id, me) => (id === me ? "You" : ((state.members.get(id) || {}).name || "Someone"));
 const lower = (s) => String(s || "").toLowerCase();
-
-function joinNames(names) {
-  if (names.length <= 1) return names[0] || "";
-  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-}
 
 /** A goal change, in the fewest words that still say what happened. */
 export function goalPhrase(habit, payload) {

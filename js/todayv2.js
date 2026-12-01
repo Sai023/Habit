@@ -10,7 +10,7 @@
 //   • Something only interrupts the screen when it is wrong. Pause switched off and a sync that has
 //     stopped get a line; a healthy sync and a working Pause say nothing at all.
 
-import { value, dayLabel, daysBetweenISO, ordinal } from "./ui/format.js";
+import { value, dayLabel, daysBetweenISO, ordinal, joinNames } from "./ui/format.js";
 import { PAUSE_METRICS } from "./schema.js";
 import { leaderboard } from "./score.js";
 import { boardStart } from "./season.js";
@@ -98,11 +98,6 @@ export function awayLine(away, today, stillCounting = []) {
   return { title, sub: left <= 1 ? "Back tomorrow." : left + " days left." };
 }
 
-function joinNames(names) {
-  if (names.length <= 1) return names[0] || "";
-  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-}
-
 /**
  * What one row reads: the value, what it is measured against, and the one mark beside it (a tick
  * when done, Log when it is waiting on you). `quiet` dims a value that is a state rather than a
@@ -152,7 +147,8 @@ export function primaryAction(view, { alert = null } = {}) {
   if (!n) return null;
   const name = String(n.name || "habit").toLowerCase();
   if (n.kind === "log") {
-    return { kind: "log", habitId: n.habitId, label: "Log " + name + "  ·  reach " + (view.banked + Math.round(n.gain)) };
+    const reach = n.gain > 0 ? "  ·  reach " + (view.banked + n.gain) : "";
+    return { kind: "log", habitId: n.habitId, label: "Log " + name + reach };
   }
   if (n.kind === "catch-up") {
     return { kind: "catch-up", habitId: n.habitId, label: n.name + "  ·  " + n.need + " behind pace" };
@@ -193,7 +189,9 @@ export function scoreHeadline(view) {
 /**
  * The score sheet's meter list. In the dial's order, so the two read as one picture; each bar's
  * length is what the habit is worth (the longest is full width), its fill what it has earned, in
- * the whole points the headline adds up to. Waiting rows show an empty, faded track.
+ * the whole points the headline adds up to. `own` is how far the fill is the habit's own; the rest
+ * is another habit's extra. A waiting row with nothing covering it is "not logged" on an empty,
+ * faded track.
  */
 export function scoreMeters(view, explained) {
   const byId = new Map(explained.lines.map((l) => [l.habitId, l]));
@@ -204,6 +202,7 @@ export function scoreMeters(view, explained) {
     const line = byId.get(id);
     const row = rowsById.get(id);
     const pending = !!(row && row.awaiting);
+    const quiet = pending && !(line.earned > 0);
     return {
       habitId: id,
       name: line.name,
@@ -211,9 +210,11 @@ export function scoreMeters(view, explained) {
       worth: line.worth,
       earned: line.earned,
       pending,
+      quiet,
       width: line.worth / maxWorth,
-      fill: pending || !(line.worth > 0) ? 0 : Math.min(1, line.earned / line.worth),
-      valueText: pending ? "not logged" : line.earned + " / " + line.worth,
+      fill: line.earned / line.worth,
+      own: (line.earned - line.lifted) / line.worth,
+      valueText: quiet ? "not logged" : line.earned + " / " + line.worth,
       sentence: line.sentence,
     };
   });

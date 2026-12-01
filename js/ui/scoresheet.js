@@ -24,28 +24,31 @@ export function openScoreSheet(host, { state, me, today, now = Date.now(), onLog
   const bonus = bonusNote(ex, view.hero);
   const action = primaryAction(view);
   const habit = action && action.kind === "log" ? state.habits.get(action.habitId) : null;
-  const gain = habit ? Math.round((view.waitingOn.find((w) => w.habitId === habit.habitId) || {}).worth || 0) : 0;
+  const gain = habit ? view.next.gain : 0;
+  const piece = (spec, share) => (share > 1e-9 ? el(spec, { style: "width:" + (share * 100).toFixed(1) + "%" }) : null);
+  const anyLifted = meters.some((m) => m.fill > m.own + 1e-9);
 
   sheet.paint(
     layerHeader({ title: head.title, sub: head.sub, onClose: () => sheet.close(), grabber: false }),
     el("div.v2-meters", meters.map((m) => el("div.v2-meter",
       el("div.v2-meter-top",
         el("span.v2-meter-name", m.name),
-        m.pending
+        m.quiet
           ? el("span.v2-meter-val.is-quiet", m.valueText)
           : el("span.v2-meter-val", el("b", String(m.earned)), el("span", " / " + m.worth))),
       el("div.v2-meter-bar.c-" + (m.category || "none") + (m.pending ? ".is-pending" : ""), {
         role: "presentation", style: "width:" + (m.width * 100).toFixed(1) + "%",
-      }, m.fill > 0 ? el("i", { style: "width:" + (m.fill * 100).toFixed(1) + "%" }) : null),
+      }, piece("i", m.own), piece("i.is-lifted", m.fill - m.own)),
       m.sentence ? el("p.v2-meter-why", m.sentence) : null,
     ))),
-    el("p.v2-note", "Bar length is what each habit is worth today."),
+    el("p.v2-note", "Bar length is what each habit is worth today."
+      + (anyLifted ? " A paler fill is another habit's extra." : "")),
     bonus ? el("div.v2-bonus",
       el("div.v2-bonus-top", el("b", "Bonus"), el("b", bonus.amount)),
       el("p.v2-note", bonus.text)) : null,
     habit && onLog
       ? el("button.v2-cta.is-block", { type: "button", onclick: () => { sheet.close(); onLog(habit); } },
-          "Log " + String(habit.name || "habit").toLowerCase() + "  ·  +" + gain)
+          "Log " + String(habit.name || "habit").toLowerCase() + (gain > 0 ? "  ·  +" + gain : ""))
       : null,
     onScoring
       ? el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onScoring(); } }, "How scoring works")

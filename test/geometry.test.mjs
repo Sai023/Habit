@@ -56,6 +56,17 @@ test("dial segments are in proportion to what each habit is worth, gaps taken ou
   assert.ok(near(segs[0].a0, TOP + gap / 2), "the first segment starts at the top");
 });
 
+test("a segment says how much of its fill is the part's own", () => {
+  const [a, b, c] = dialSegments([
+    { key: "a", weight: 10, fraction: 0.5, own: 0.2 },
+    { key: "b", weight: 10, fraction: 0.5 },
+    { key: "c", weight: 10, fraction: 0.5, own: 0.9 },
+  ]);
+  assert.ok(near(a.ownTo - a.a0, (a.a1 - a.a0) * 0.2), "its own part first");
+  assert.equal(b.ownTo, b.fillTo, "unsaid, all of it is its own");
+  assert.equal(c.ownTo, c.fillTo, "never past the fill");
+});
+
 test("parts worth nothing get no segment, and an over-full fraction never spills", () => {
   const segs = dialSegments([{ key: "a", weight: 0, fraction: 1 }, { key: "b", weight: 10, fraction: 1.4 }]);
   assert.equal(segs.length, 1);

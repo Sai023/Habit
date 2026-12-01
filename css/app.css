@@ -113,6 +113,8 @@
 .v2-dial-track { fill: var(--surface-hi); }
 .v2-dial-track.is-pending { fill: var(--c); opacity: 0.26; }
 .v2-dial-fill { fill: var(--c); }
+/* Points another habit's extra covers: its slot's colour, paler, so they never read as its own. */
+.v2-dial-fill.is-lifted { opacity: 0.55; }
 .v2-dial-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .v2-dial-n { font-size: var(--fs-hero); font-weight: 800; line-height: 64px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .v2-dial-of { font-size: var(--fs-small); line-height: 18px; color: var(--dim); margin-top: 4px; white-space: pre-wrap; }
@@ -167,9 +169,13 @@
 .v2-meter-val { flex: none; font-size: var(--fs-body); line-height: 22px; font-variant-numeric: tabular-nums; }
 .v2-meter-val b { font-weight: 700; }
 .v2-meter-val span, .v2-meter-val.is-quiet { color: var(--dim); font-weight: 500; }
-.v2-meter-bar { height: 6px; border-radius: 3px; background: var(--surface-hi); overflow: hidden; }
-.v2-meter-bar.is-pending { background: var(--c); opacity: 0.26; }
-.v2-meter-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.v2-meter-bar { position: relative; display: flex; height: 6px; border-radius: 3px; background: var(--surface-hi); overflow: hidden; }
+/* The faded track is its own layer: fading the bar would fade what sits on it too. */
+.v2-meter-bar.is-pending { background: none; }
+.v2-meter-bar.is-pending::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.26; }
+.v2-meter-bar > i { position: relative; flex: none; height: 100%; background: var(--c); }
+.v2-meter-bar > i:last-child { border-radius: 0 3px 3px 0; }
+.v2-meter-bar > i.is-lifted { opacity: 0.55; }
 .v2-meter-why { margin: 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
 .v2-note { margin: 14px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
 .v2-bonus { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }

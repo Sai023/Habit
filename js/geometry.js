@@ -48,10 +48,12 @@ export function arcPath(cx, cy, rOuter, rInner, a0, a1) {
 /**
  * The day dial: one segment per part, sized by its weight, with a gap between neighbours.
  *
- * [parts] are `{ key, weight, fraction }` — weight is what the part is worth, fraction how much of
- * it is earned (0..1). Each segment comes back with its track (`a0`..`a1`) and how far its fill
- * reaches (`fillTo`). Parts worth nothing get no segment. The gaps come out of the circle before
- * it is shared, so a part's arc is always in proportion to its weight.
+ * [parts] are `{ key, weight, fraction, own }` — weight is what the part is worth, fraction how much
+ * of it is earned (0..1), and `own`, when given, how much of that is the part's own (the rest is
+ * another's extra, drawn paler). Each segment comes back with its track (`a0`..`a1`), how far its
+ * own fill reaches (`ownTo`) and how far the whole fill does (`fillTo`). Parts worth nothing get no
+ * segment. The gaps come out of the circle before it is shared, so a part's arc is always in
+ * proportion to its weight.
  */
 export function dialSegments(parts, { gap = (3.2 * Math.PI) / 180, start = TOP } = {}) {
   const live = (parts || []).filter((p) => p && p.weight > 0);
@@ -62,7 +64,9 @@ export function dialSegments(parts, { gap = (3.2 * Math.PI) / 180, start = TOP }
   let a = start + gap / 2;
   for (const p of live) {
     const sweep = (usable * p.weight) / total;
-    out.push({ ...p, a0: a, a1: a + sweep, fillTo: a + sweep * clamp01(p.fraction) });
+    const filled = clamp01(p.fraction);
+    const own = p.own == null ? filled : Math.min(filled, clamp01(p.own));
+    out.push({ ...p, a0: a, a1: a + sweep, ownTo: a + sweep * own, fillTo: a + sweep * filled });
     a += sweep + gap;
   }
   return out;

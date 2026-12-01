@@ -159,6 +159,12 @@ export function habitWeek(h) {
   return null;
 }
 
+/** "Steps", "Steps and Sleep", "Steps, Sleep and Savings". */
+export function joinNames(names) {
+  if (names.length <= 1) return names[0] || "";
+  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+}
+
 /** "20th", "1st", "22nd" — a day of the month, said the way people say it. */
 export function ordinal(n) {
   const rem = n % 100;

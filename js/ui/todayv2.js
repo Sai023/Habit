@@ -126,8 +126,9 @@ function notices(ctx, view) {
 
 /**
  * The day dial: one arc per habit that counts, its length what the habit is worth today, filled to
- * what it has earned. A habit waiting on a log keeps an empty, faded track in its colour, so the
- * gap reads as "still to log" rather than "lost". The number in the middle is banked, never hoped.
+ * what it has earned. Points another habit's extra covers are drawn paler, so they never read as
+ * this habit's own. A habit waiting on a log keeps a faded track in its colour, so the gap reads as
+ * "still to log" rather than "lost". The number in the middle is banked, never hoped.
  */
 function dial(view, ctx, faded) {
   const D = 220, R = D / 2, r = R * 0.84;
@@ -142,10 +143,11 @@ function dial(view, ctx, faded) {
     track.setAttribute("d", arcPath(R, R, R, r, s.a0, s.a1));
     track.setAttribute("class", "v2-dial-track " + cat + (s.pending ? " is-pending" : ""));
     svg.append(track);
-    if (s.fillTo > s.a0 + 1e-6) {
+    for (const [from, to, tint] of [[s.a0, s.ownTo, ""], [s.ownTo, s.fillTo, " is-lifted"]]) {
+      if (!(to > from + 1e-6)) continue;
       const fill = document.createElementNS(SVG, "path");
-      fill.setAttribute("d", arcPath(R, R, R, r, s.a0, s.fillTo));
-      fill.setAttribute("class", "v2-dial-fill " + cat);
+      fill.setAttribute("d", arcPath(R, R, R, r, from, to));
+      fill.setAttribute("class", "v2-dial-fill " + cat + tint);
       svg.append(fill);
     }
   }
