@@ -112,7 +112,8 @@ export function buildSummary(state, me, today, memberIds = null) {
   // Today, split the way the board splits it. The shell can then say what carried the day and what
   // sank it without knowing that a day is worth a hundred or how the four shares divide.
   const scored = dayScore(state, me, today, today);
-  const streak = onGoalStreak(state, me, today);
+  const run = onGoalRun(state, me, today);
+  const streak = run.streak;
   const season = members.length ? seasonTally(state, members, today) : { weeks: 0, days: 0, rows: [] };
   const mySeason = season.rows.find((r) => r.memberId === me) || null;
   const where = seasonProgress(state, today);
@@ -172,11 +173,10 @@ export function buildSummary(state, me, today, memberIds = null) {
     // Computed here rather than inside noticesFor because it needs the scorer, and that module is
     // deliberately kept unable to see it.
     notices: [
-      ...noticesFor(state, me, today, streak, members.map((id) => ({
-        memberId: id,
-        name: state.members.get(id)?.name || "",
-        streak: id === me ? streak : onGoalStreak(state, id, today),
-      }))),
+      ...noticesFor(state, me, today, streak, members.map((id) => {
+        const theirs = id === me ? run : onGoalRun(state, id, today);
+        return { memberId: id, name: state.members.get(id)?.name || "", streak: theirs.streak, since: theirs.since };
+      }), run.since),
       // A level reached overnight — your own only. Levels rank nobody, so a friend's is not
       // news the way a friend's fifty days is.
       levelNotice(lifetime(state, me, today), today),
@@ -468,8 +468,15 @@ export function dayIsOnGoal(state, me, day, today, memo = null) {
   return live.every((c) => c.score >= 1);
 }
 
-export function onGoalStreak(state, me, today) {
+/**
+ * The run standing now: how long it is, and the day it began. The day is what tells one run from
+ * another — a streak that stands still through days with nothing asked or recorded is the same run,
+ * and one that broke and was built up to the same length again is not — so it is what a notice is
+ * keyed on. Null when there is no run.
+ */
+export function onGoalRun(state, me, today) {
   let streak = 0;
+  let since = null;
   let day = today;
 
   // One memo for this walk. A monthly habit answers the same for every day of its month, and
@@ -490,9 +497,14 @@ export function onGoalStreak(state, me, today) {
     }
     if (!won) break;
     streak += 1;
+    since = day;
     day = shiftDay(day, -1);
   }
-  return streak;
+  return { streak, since };
+}
+
+export function onGoalStreak(state, me, today) {
+  return onGoalRun(state, me, today).streak;
 }
 
 /** Local day arithmetic, kept here so this module does not need the engine's date helpers. */

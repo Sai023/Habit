@@ -92,8 +92,11 @@ export function habitAwards(state, me, today) {
     const counts = new Map(steps.map((n) => [n, 0]));
     let run = 0;
     for (const status of w.statuses.values()) {
+      // A day with no data keeps the run where it is, and that is all it does. It must not reach the
+      // count below: the run is still standing on the number it crossed, and counting it again would
+      // win the same badge once for every quiet day that follows.
+      if (status === NO_DATA) continue;
       if (status === HIT || status === EXEMPT) run += 1;
-      else if (status === NO_DATA) { /* preserved, earns no progress */ }
       else run = 0;
       if (counts.has(run)) counts.set(run, counts.get(run) + 1);
     }

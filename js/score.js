@@ -163,6 +163,21 @@ export function expectedBy(habit, day, target) {
 }
 
 /**
+ * The first day a ceiling of ZERO is scored as a ceiling.
+ *
+ * Where a vape taper ends, the limit is none at all. habitScore used to hand a perfect score to any
+ * day against a limit of zero, whatever was logged (or not), while the status of the same day said
+ * MISS: so puffs cost nothing in XP, on the board or in the all-habits medals, and only the habit's
+ * own streak noticed. Days from here on are scored as every other ceiling is.
+ *
+ * The days before it keep exactly what they showed. Correcting them would take XP back, and could
+ * take back a level or a medal already shown, and a level once reached is never lost (levels.js).
+ * It is the Monday after the change ships, so it must be after the ship: if the ship slips to this
+ * day or past it, move it to the Monday after.
+ */
+export const ZERO_CEILING_FROM = "2026-12-07";
+
+/**
  * One habit, scored on its own terms.
  *
  * Returns `{ eligible, score, value, target, expected }`. An ineligible habit is not a zero — it is
@@ -242,7 +257,9 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
   if (status === NO_DATA && !paced) return out;
 
   out.eligible = true;
-  if (target <= 0) { out.score = 1; return out; }
+  // Before ZERO_CEILING_FROM a limit of zero was a free pass, whatever was logged; those days keep
+  // what they showed.
+  if (target <= 0 && day < ZERO_CEILING_FROM) { out.score = 1; return out; }
 
   // Nothing reported on a daily habit somebody undertook to report is a zero, in BOTH directions.
   //
@@ -255,6 +272,9 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
   // workouts yet is behind pace, and a month before payday is still reachable.
   if (!paced && value === null && status === MISS) { out.score = 0; return out; }
 
+  // A floor of zero is met by anything. (A limit of zero is not: it is a ceiling, below.)
+  if (target <= 0 && habit.direction !== AT_MOST) { out.score = 1; return out; }
+
   const got = value === null ? 0 : value;
 
   if (habit.direction === AT_MOST) {
@@ -264,8 +284,11 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
     //   exactly at it    → 1, a pass
     //   under it         → between 1 and the cap, in proportion to how far under
     //   nothing at all   → the full bonus
+    //
+    // A limit of zero is the end of a taper, and the same rule: any puff is over it, and none is
+    // nothing at all, which the proportion cannot say (it would divide by zero).
     if (got > target) { out.score = 0; return out; }
-    out.score = 1 + (BONUS_CAP - 1) * (1 - got / target);
+    out.score = target > 0 ? 1 + (BONUS_CAP - 1) * (1 - got / target) : BONUS_CAP;
     return remember(memo, memoKey, out);
   }
 

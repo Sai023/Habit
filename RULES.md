@@ -89,6 +89,10 @@ on the wrong one.
 | A ceiling comes down on its own, and holds when you stop | `js/habits.js` — `taperedTarget` | `test/taper.test.mjs` |
 | Grace scales with the period | `js/schema.js` — `GRACE_BY_PERIOD` | `test/habits.test.mjs` |
 | Badges count CROSSINGS, so one can be won twice | `js/awards.js` | `test/awards.test.mjs` |
+| A day with no data keeps a run where it is and never wins a badge again: a badge is won on the day a run reaches its number, and no other | `js/awards.js` — `habitAwards` | `test/achievements-audit.test.mjs` |
+| A ceiling of ZERO is a ceiling: any puff is over it, none at all is the full bonus, and a hand-kept day with nothing logged is a miss. The score and the status of a day agree, for every limit. Days before `ZERO_CEILING_FROM` keep what they showed | `js/score.js` — `habitScore`, `ZERO_CEILING_FROM` | `test/achievements-audit.test.mjs` |
+| A streak notice is keyed on the day its run began, so a run that stands still through days with nothing recorded, or a trip, is announced once | `js/summary.js` — `onGoalRun`; `js/habits.js` — `walk` (`runStart`); `js/notices.js` | `test/achievements-audit.test.mjs`, `test/notices.test.mjs` |
+| Open, waiting on a decision: a limit habit's day counts before it closes; deleting a habit re-scores the past; a late entry can lower XP | — | `test/achievements-open.test.mjs` |
 | Four group tiers at 7 / 20 / 50 / 100 days | `js/milestones.js` — `TIERS` | `test/milestones.test.mjs` |
 | Per-habit levels are counted in the habit's own period | `js/milestones.js` — `HABIT_TIERS` | `test/milestones.test.mjs` |
 | A habit's history is its own periods, and the open one is never scored | `js/history.js` — `habitHistory` | `test/history.test.mjs` |

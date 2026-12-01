@@ -1763,6 +1763,10 @@ export function walk(state, habitId, memberId, today, through = null) {
   const statuses = new Map();
   const spent = [];
   let tokens = 0, cleanRun = 0, length = 0;
+  // The first period of the run standing now. It is what tells one run from another: a streak that
+  // stands still through days with nothing recorded is the same run, and one that broke and was
+  // built up to the same number again is not. Notices are keyed on it.
+  let runStart = null;
   let todayStatus = null;
   const { earnEvery, cap } = habit.grace;
 
@@ -1775,7 +1779,7 @@ export function walk(state, habitId, memberId, today, through = null) {
     if (key === currentKey) {
       todayStatus = raw;
       statuses.set(key, raw);
-      if (raw === HIT || raw === EXEMPT) length += 1; // counts the moment it is won
+      if (raw === HIT || raw === EXEMPT) { if (length === 0) runStart = key; length += 1; } // counts the moment it is won
       continue;
     }
 
@@ -1786,10 +1790,10 @@ export function walk(state, habitId, memberId, today, through = null) {
       status = EXEMPT;
     }
 
-    if (status === HIT) { length += 1; cleanRun += 1; }
-    else if (status === EXEMPT) { length += 1; }      // preserved, but earns no progress
+    if (status === HIT) { if (length === 0) runStart = key; length += 1; cleanRun += 1; }
+    else if (status === EXEMPT) { if (length === 0) runStart = key; length += 1; }  // preserved, but earns no progress
     else if (status === NO_DATA) { /* preserved, earns no progress */ }
-    else { length = 0; cleanRun = 0; }                // a miss with nothing banked
+    else { length = 0; cleanRun = 0; runStart = null; }                             // a miss with nothing banked
 
     if (earnEvery > 0 && cleanRun >= earnEvery) {
       cleanRun = 0;
@@ -1798,7 +1802,7 @@ export function walk(state, habitId, memberId, today, through = null) {
     statuses.set(key, status);
   }
 
-  return { habit, statuses, streak: length, tokens, spent, todayStatus, currentKey };
+  return { habit, statuses, streak: length, runStart: length > 0 ? runStart : null, tokens, spent, todayStatus, currentKey };
 }
 
 /** Convenience: just the streak length for a member's habit. */

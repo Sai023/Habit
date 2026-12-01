@@ -22,7 +22,7 @@
 // is the shell's dedupe key and the reason this can stay a pure function of the log rather than
 // becoming a queue somebody has to drain.
 
-import { taperWeekStart, targetFor, isTaperHeld, addDays, daysBetween, streak as habitStreak, isTracking } from "./habits.js";
+import { taperWeekStart, targetFor, isTaperHeld, addDays, daysBetween, walk, isTracking } from "./habits.js";
 import { titleBand } from "./levels.js";
 import { XP, dayLabel } from "./ui/format.js";
 import { AT_MOST, PERIOD } from "./schema.js";
@@ -46,20 +46,26 @@ export { MILESTONES };
  * per-habit one. With six habits and three people, per-habit milestones would fire often enough to
  * become wallpaper; "every habit, on goal, for fifty days" happens rarely and means something.
  *
- * `others` is the same number for everybody else, as `{ memberId, name, streak }`. Computing it is
- * the caller's job because it needs the scorer, and this module deliberately cannot see it.
+ * `others` is the same number for everybody else, as `{ memberId, name, streak, since }`. Computing
+ * it is the caller's job because it needs the scorer, and this module deliberately cannot see it.
+ *
+ * `since` is the day a run began (summary.js onGoalRun). It, not today, is what an id is keyed on:
+ * a streak can stand on its number for days, because a day with nothing recorded, or a trip, keeps
+ * it where it is, and a notice keyed on the day came back every morning of that. Without it (an
+ * older caller) the day is used, as it always was.
  */
-export function noticesFor(state, memberId, today, streak, others = []) {
+export function noticesFor(state, memberId, today, streak, others = [], since = null) {
   const out = [];
 
   // ---- A milestone reached ----
   //
-  // Only on the day it is CROSSED, which is what `=== n` buys: a streak sits at 30 for one day and
-  // then moves on, so the notice exists for that day alone. If the run breaks and is rebuilt back
-  // to thirty, the day is different and it is genuinely worth saying again.
+  // Said once, which is what `=== n` and the run's first day buy together: a streak sits on 30 and
+  // moves on, and one that stands still there through days with nothing recorded is the same run,
+  // so the same id. If the run breaks and is rebuilt back to thirty, it began on another day, and it
+  // is genuinely worth saying again.
   if (MILESTONES.includes(streak)) {
     out.push({
-      id: "milestone|" + streak + "|" + today,
+      id: "milestone|" + streak + "|" + (since || today),
       kind: "milestone",
       title: streak + " days" + (tierFor(streak) ? " · " + tierFor(streak).name : ""),
       // The tier's own line, which escalates with it, plus the badge named at the end. Somebody
@@ -85,7 +91,7 @@ export function noticesFor(state, memberId, today, streak, others = []) {
     const tier = tierFor(other.streak);
     const who = other.name || "Someone";
     out.push({
-      id: "milestone|" + other.memberId + "|" + other.streak + "|" + today,
+      id: "milestone|" + other.memberId + "|" + other.streak + "|" + (other.since || today),
       kind: "milestone",
       // About somebody else: the shell's "Group moments" switch decides whether it is posted.
       group: true,
@@ -111,13 +117,15 @@ export function noticesFor(state, memberId, today, streak, others = []) {
   const crossed = [];
   for (const habit of state.habits.values()) {
     if (!isTracking(state, habit, memberId, today)) continue;
-    const run = habitStreak(state, habit.habitId, memberId, today);
+    const w = walk(state, habit.habitId, memberId, today);
+    const run = w ? w.streak : 0;
     if (!habitCrossed(run, habit.period)) continue;
     const [one, many] = UNIT[habit.period] || UNIT[PERIOD.DAY];
     crossed.push({
       habitId: habit.habitId,
       name: habit.name || "it",
       run,
+      since: w.runStart,
       unit: run === 1 ? one : many,
       span: habitSpan(run, habit.period),
       reduce: habit.direction === AT_MOST,
@@ -129,13 +137,17 @@ export function noticesFor(state, memberId, today, streak, others = []) {
     // does.
     crossed.sort((a, b) => b.run - a.run);
     out.push({
-      // Keyed on the SET, not on the day.
+      // Keyed on the SET of runs, not on the day.
       //
       // A streak can cross mid-morning and another mid-evening, so the day's set grows. Keying on
       // the day alone would fire once and silently swallow whatever crossed later — losing an
       // achievement outright. Keying on the set means the evening one arrives carrying both, which
       // repeats a line somebody already read. Repeating is the cheaper mistake by a distance.
-      id: "habit-streaks|" + today + "|" + crossed.map((c) => c.habitId + ":" + c.run).join(","),
+      //
+      // Each run carries the day it began, and the id carries no date of its own. A run that stands
+      // on its number through days with nothing recorded is the same run, so the same id and posted
+      // once; one that broke and was built back to the number began on another day, so it is new.
+      id: "habit-streaks|" + crossed.map((c) => c.habitId + ":" + c.run + "@" + (c.since || today)).join(","),
       kind: "milestone",
       title: crossed.length === 1
         ? crossed[0].run + " " + crossed[0].unit + " of " + crossed[0].name
