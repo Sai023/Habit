@@ -224,10 +224,17 @@ test("the same person twice is pointed out, and merging asks first", async ({ pa
   await expect(setting(page, "people")).toContainText("Someone looks to be here twice");
   await setting(page, "people").click();
   await expect(sheet(page)).toContainText("2 people called Jo");
+  // The question opens a moment after the tap, and goes a moment after its answer. Each step waits
+  // for the question to be there (or gone) before it reaches for a button: "the last Merge" taken
+  // before the question exists is the page's own, which the question then covers.
+  const question = page.getByRole("heading", { name: "Merge into one Jo?" });
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(question).toBeVisible();
   await page.getByRole("button", { name: "Leave separate" }).click();
+  await expect(question).toHaveCount(0);
   expect(await page.evaluate(() => window.__h.calls)).toEqual([]);
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(question).toBeVisible();
   await page.getByRole("button", { name: "Merge", exact: true }).last().click();
   await expect.poll(() => page.evaluate(() => window.__h.calls.length)).toBe(1);
   const [name, from, into] = await page.evaluate(() => window.__h.calls[0]);

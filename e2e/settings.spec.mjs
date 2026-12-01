@@ -147,6 +147,10 @@ async function insideTheApp(page, announcement) {
 
 const announce = (page, payload) => page.evaluate((p) => window.HabitBridge.onBridgeReady(JSON.stringify(p)), payload);
 const phoneCalls = (page) => page.evaluate(() => window.__phone);
+// A tapped phone row hands off through an import (app.js, onPhoneSetting), so the call reaches the
+// phone a moment after the click returns. Waiting for it is the test; reading once raced the import
+// whenever the machine was busy.
+const expectPhoneCalls = (page, calls) => expect.poll(() => phoneCalls(page), { message: "the calls the phone was asked for" }).toEqual(calls);
 
 test("in the app, phone rows show the phone's values and open the phone's pages", async ({ page }) => {
   const NEW = { version: 1, embedded: true, meTab: true, settingsPages: true, focusSettings: true, focusHoursLink: true, pause: { accessibility: true } };
@@ -160,7 +164,7 @@ test("in the app, phone rows show the phone's values and open the phone's pages"
   await setting(page, "budget").click();
   await page.locator(".sheet-layer .v2-set-status").click();
   await setting(page, "evening").click();
-  expect(await phoneCalls(page)).toEqual([
+  await expectPhoneCalls(page, [
     ["openPhoneSetting", '{"page":"budget"}'],
     ["openPhoneSetting", '{"page":"health"}'],
     ["openPhoneSetting", '{"page":"notifications"}'],
@@ -184,7 +188,7 @@ test("the warning that Pause is off opens Android's switch, on Today and in Sett
   const status = page.locator(".sheet-layer .v2-set-status");
   await expect(status).toContainText("Pause isn’t watching");
   await status.click();
-  expect(await phoneCalls(page)).toEqual([
+  await expectPhoneCalls(page, [
     ["openPhoneSetting", '{"page":"accessibility"}'],
     ["openPhoneSetting", '{"page":"accessibility"}'],
   ]);
@@ -196,5 +200,5 @@ test("an older app opens the closest page it can", async ({ page }) => {
   await setting(page, "budget").click();
   await setting(page, "focusHours").click();
   await setting(page, "apps").click();
-  expect(await phoneCalls(page)).toEqual([["openFocus"], ["openFocusHours"], ["openSettings"]]);
+  await expectPhoneCalls(page, [["openFocus"], ["openFocusHours"], ["openSettings"]]);
 });
