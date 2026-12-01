@@ -5,8 +5,9 @@
 // being credited with days before they arrived. Each is pinned.
 
 import assert from "node:assert/strict";
-import { replay, addDays } from "../js/habits.js";
+import { replay, addDays, isoDayOfWeek } from "../js/habits.js";
 import { ev, SOURCE, METRIC, AT_LEAST, AGGREGATE, PERIOD } from "../js/schema.js";
+import { dayScore, DAY_PACE_FROM } from "../js/score.js";
 import {
   LEVEL_MAX, FIRST_GAP, GAP_STEP, TITLES, gapTo, thresholdFor, titleFor, levelFor, lifetime, titleBand, shouldCelebrate,
 } from "../js/levels.js";
@@ -231,6 +232,74 @@ test("the same state answers from cache; a new event answers afresh", () => {
   assert.equal(a, b, "one object, one walk");
   const s2 = world([hit("me", 0), hit("me", 1)]);
   assert.equal(lifetime(s2, "me", day(2)).banked, 200);
+});
+
+// ---------------------------------------------------------------------------
+// A short week, either side of the day the banked figures change over
+// ---------------------------------------------------------------------------
+
+/** Steps met exactly every day, and one workout of three, on the Monday, in each week from `from`. */
+function oneOfThree(from, count, { upTo = count * 7 - 1, joins = 0 } = {}) {
+  const on = (n) => addDays(from, n);
+  const noon = (n) => Date.parse(on(n) + "T12:00:00Z");
+  const base = { aggregate: AGGREGATE.LAST, source: SOURCE.MANUAL, tz: TZ, dayStartHour: 0 };
+  const events = [
+    E(ev.member("me", "Me"), noon(joins)),
+    E(ev.habit("steps", { ...base, name: "Steps", metric: METRIC.STEPS, direction: AT_LEAST, target: 10 }), noon(0)),
+    E(ev.habit("gym", {
+      ...base, name: "Workouts", metric: METRIC.SESSIONS, direction: AT_LEAST, target: 3,
+      period: PERIOD.WEEK, aggregate: AGGREGATE.SUM,
+    }), noon(0)),
+  ];
+  for (let n = 0; n <= upTo; n += 1) {
+    events.push(E(ev.log("steps", "me", on(n), 10, SOURCE.MANUAL), noon(n)));
+    if (n % 7 === 0) events.push(E(ev.log("gym", "me", on(n), 1, SOURCE.MANUAL, "g" + n), noon(n)));
+  }
+  return { state: replay(events), on };
+}
+
+test("weeks before the changeover keep the XP they banked", () => {
+  // One workout of three. The board, judging each day at its own pace, makes 551 of such a week.
+  // Lifetime XP judged all seven days at Monday's pace and banked 700, and goes on banking it.
+  const { state, on } = oneOfThree(addDays(DAY_PACE_FROM, -7), 1);
+  const l = lifetime(state, "me", on(7));
+  assert.equal(l.banked, 700);
+  assert.equal(l.perfectDays, 7);
+});
+
+test("from the changeover, banked XP is the board's days added up", () => {
+  const { state, on } = oneOfThree(DAY_PACE_FROM, 1);
+  const board = Array.from({ length: 7 }, (_, n) => dayScore(state, "me", on(n), on(7)))
+    .reduce((sum, d) => sum + d.pct + d.bonus, 0);
+  assert.equal(board, 551);
+  const l = lifetime(state, "me", on(7));
+  assert.equal(l.banked, board);
+  assert.equal(l.perfectDays, 2, "only Monday and Tuesday were on pace");
+});
+
+test("a week from before the changeover keeps its figure after the date has passed", () => {
+  const { state, on } = oneOfThree(addDays(DAY_PACE_FROM, -7), 2);
+  assert.equal(lifetime(state, "me", on(7)).banked, 700, "asked on the day");
+  assert.equal(lifetime(state, "me", on(14)).banked, 700 + 551, "and asked a week later");
+});
+
+test("today's unbanked XP follows the same rule as the days it will join", () => {
+  // Wednesday, one workout in. The pace is two.
+  for (const [from, shown] of [[addDays(DAY_PACE_FROM, -7), 100], [DAY_PACE_FROM, 75]]) {
+    const { state, on } = oneOfThree(from, 1, { upTo: 2 });
+    assert.equal(lifetime(state, "me", on(2)).today, shown);
+  }
+});
+
+test("somebody who joined mid-week keeps the pace of the day they joined", () => {
+  // Joining on a Thursday, that first week was judged at Thursday's pace, two: four days of 75.
+  // Pinned to Monday instead, the same four days would suddenly be worth 400.
+  const { state, on } = oneOfThree(addDays(DAY_PACE_FROM, -7), 1, { joins: 3 });
+  assert.equal(lifetime(state, "me", on(7)).banked, 300);
+});
+
+test("the changeover is a Monday, so no week is judged two ways", () => {
+  assert.equal(isoDayOfWeek(DAY_PACE_FROM), 1);
 });
 
 test("shouldCelebrate: a higher level than last seen, but never the first level a device sees", () => {

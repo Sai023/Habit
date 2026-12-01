@@ -79,6 +79,8 @@ on the wrong one.
 | Travel cannot be backdated at all — zero days, not two | `js/habits.js` — `T.EXEMPT` replay | `test/travel.test.mjs` |
 | Ending travel may only bring the last day forward | `js/habits.js` — `T.EXEMPT` replay | `test/travel.test.mjs` |
 | Nothing done today may re-score a finished week | `js/score.js` | `test/retroactive.test.mjs` |
+| A short week is held to the pace of the day asked about, with a shared memo or without one | `js/score.js` — `habitScore` | `test/awards.test.mjs` |
+| Lifetime XP and the streak medals keep what they showed for the days before `DAY_PACE_FROM` | `js/score.js` — `DAY_PACE_FROM`, `bankedPaceDay`; asked by `js/levels.js` and `js/awards.js` | `test/levels.test.mjs`, `test/awards.test.mjs` |
 | A guard reads `min(claim, server arrival)`, never the device clock alone | `js/habits.js` — `authoredAt` | `test/clock.test.mjs` |
 
 ## Streaks, taper, grace

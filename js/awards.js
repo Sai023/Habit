@@ -22,6 +22,7 @@
 
 import { addDays, daysBetween, walk, isTracking, HIT, EXEMPT, NO_DATA } from "./habits.js";
 import { dayIsOnGoal } from "./summary.js";
+import { bankedPaceDay } from "./score.js";
 import { TIERS, habitSteps, habitSpan } from "./milestones.js";
 
 /** The same horizon habits.js walks. */
@@ -40,12 +41,13 @@ export function majorAwards(state, me, today) {
   const lastDay = new Map();
 
   let day = earliestDay(state, today);
+  const walkStart = day;
   let run = 0;
-  // See onGoalStreak: one memo for the walk, because a habit's score belongs to its period rather
-  // than to the day you asked on.
+  // See onGoalStreak: one memo for the walk, so a week's or a month's period is read once. A medal
+  // is banked, as XP is, so each day is asked for at its banked pace (bankedPaceDay).
   const memo = new Map();
   while (daysBetween(day, today) >= 0) {
-    const won = dayIsOnGoal(state, me, day, today, memo);
+    const won = dayIsOnGoal(state, me, day, today, memo, bankedPaceDay(day, walkStart));
     // Nothing asked: neither a win nor a loss, and it must not break the run. A rest day in the
     // middle of a streak is not a failure, and the streak walk agrees.
     if (won === null) { day = addDays(day, 1); continue; }

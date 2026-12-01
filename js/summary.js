@@ -460,9 +460,10 @@ function riskContract(state, me, today) {
  * The one definition, because two would eventually disagree about what a streak is and the app
  * would be telling somebody two different things about the same day. Returns null for a day
  * nothing was asked on: neither a win nor a loss, and the difference matters when walking history.
+ * `paceDay` is the medal walk's to pass (bankedPaceDay in score.js).
  */
-export function dayIsOnGoal(state, me, day, today, memo = null) {
-  const score = dayScore(state, me, day, today, memo);
+export function dayIsOnGoal(state, me, day, today, memo = null, paceDay = day) {
+  const score = dayScore(state, me, day, today, memo, null, paceDay);
   const live = score.categories.filter((c) => c.eligible);
   if (!live.length) return null;
   return live.every((c) => c.score >= 1);

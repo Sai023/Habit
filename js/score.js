@@ -178,10 +178,41 @@ export function expectedBy(habit, day, target) {
 export const ZERO_CEILING_FROM = "2026-12-07";
 
 /**
+ * The day from which lifetime XP and the streak medals judge a short week day by day.
+ *
+ * Both used to remember a short week's score under the week alone, so every day of it wore the pace
+ * of the first day their walk reached: usually Monday's, which asks for one. Judging those weeks
+ * again, day by day, would take XP back, and could take back a level or a medal already shown — and
+ * a level once reached is never lost (levels.js). So the days before this one keep what they showed.
+ *
+ * It is the Monday after the change ships: a Monday, so that no week is judged two ways, and after
+ * the ship, so that nothing banked moves when the update arrives. If the ship slips to this day or
+ * past it, move it to the Monday after.
+ */
+export const DAY_PACE_FROM = "2026-12-07";
+
+/**
+ * The day whose pace a walk that BANKS its figures holds `day` to. `walkStart` is the first day
+ * that walk visits. From DAY_PACE_FROM on, the answer is `day` itself. Before it, it is the first
+ * day of `day`'s week that the walk reaches: the week's Monday, or the day the walk began.
+ *
+ * Only lifetime XP and the streak medals ask. The board, Today and the current streak judge every
+ * day at its own pace, whenever it was.
+ */
+export function bankedPaceDay(day, walkStart) {
+  if (day >= DAY_PACE_FROM) return day;
+  const monday = addDays(day, 1 - isoDayOfWeek(day));
+  return monday > walkStart ? monday : walkStart;
+}
+
+/**
  * One habit, scored on its own terms.
  *
  * Returns `{ eligible, score, value, target, expected }`. An ineligible habit is not a zero — it is
  * a habit that is not being asked about today, and it leaves the day's arithmetic entirely.
+ *
+ * `paceDay` is the day whose pace a short week is held to: `day` itself, except in the two walks
+ * that bank their figures (bankedPaceDay).
  */
 /** Store and return, so a memoised path and an unmemoised one cannot drift. */
 function remember(memo, key, value) {
@@ -189,7 +220,7 @@ function remember(memo, key, value) {
   return value;
 }
 
-export function habitScore(state, habit, memberId, day, today = null, memo = null, loggedClean = false) {
+export function habitScore(state, habit, memberId, day, today = null, memo = null, loggedClean = false, paceDay = day) {
   const key = periodKey(day, habit.period, habit.monthStart);
   // A what-if answer is never remembered, nor answered from memory.
   if (loggedClean) memo = null;
@@ -206,8 +237,16 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
   // The memo is the caller's and lives for one walk, so it cannot go stale against a changed log —
   // there is no state in which it survives long enough to be wrong. `today` is fixed for the walk,
   // which is the other half of why the key does not need to mention it.
+  //
+  // One answer is the exception to all this. A week short of its target is judged against a pace,
+  // and the pace moves from day to day. For such a week the memo keeps how to answer, never one
+  // day's answer: a score stored under the week alone gave every day the pace of whichever day the
+  // walk met first.
   const memoKey = memo && habit.habitId + "|" + memberId + "|" + key;
-  if (memo && memo.has(memoKey)) return memo.get(memoKey);
+  if (memo && memo.has(memoKey)) {
+    const kept = memo.get(memoKey);
+    return typeof kept === "function" ? kept(paceDay) : kept;
+  }
   const opensOn = periodStart(key, habit.period, habit.monthStart);
   const out = { habitId: habit.habitId, eligible: false, score: 0, value: null, target: 0, expected: null };
 
@@ -328,10 +367,12 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
 
   // Linear pace in whole units, penalised from Monday. Deliberate: the week is a race you can
   // fall behind in, and being told so on Tuesday is the whole point of running one.
-  const expected = expectedBy(habit, day, target);
-  out.expected = expected;
-  out.score = expected <= 0 ? 1 : Math.min(BONUS_CAP, got / expected);
-  return remember(memo, memoKey, out);
+  const onPace = (by) => {
+    const expected = expectedBy(habit, by, target);
+    return { ...out, expected, score: expected <= 0 ? 1 : Math.min(BONUS_CAP, got / expected) };
+  };
+  remember(memo, memoKey, onPace);
+  return onPace(paceDay);
 }
 
 /**
@@ -340,11 +381,11 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
  * A category with nothing being asked of it is not in the result. That is what makes the day add
  * up to a hundred rather than to "a hundred minus whatever you do not happen to track".
  */
-export function categoryScores(state, memberId, day, today = null, memo = null, clean = null) {
+export function categoryScores(state, memberId, day, today = null, memo = null, clean = null, paceDay = day) {
   const buckets = new Map();
 
   for (const habit of state.habits.values()) {
-    const scored = habitScore(state, habit, memberId, day, today, memo, !!clean && clean.has(habit.habitId));
+    const scored = habitScore(state, habit, memberId, day, today, memo, !!clean && clean.has(habit.habitId), paceDay);
     const category = categoryFor(habit);
     if (!buckets.has(category)) buckets.set(category, { category, habits: [], score: 0, eligible: false });
     const bucket = buckets.get(category);
@@ -378,10 +419,11 @@ export function categoryScores(state, memberId, day, today = null, memo = null, 
  * running four — and a rest day moves weight around without ever handing out points for resting,
  * because the categories that remain still have to be earned.
  */
-export function dayScore(state, memberId, day, today = null, memo = null, clean = null) {
+export function dayScore(state, memberId, day, today = null, memo = null, clean = null, paceDay = day) {
   // `clean`, a Set of habit ids, scores those daily habits as if logged clean on this day: nothing
   // against a limit, the target for a goal to reach. It is how Today can say what a log would make it.
-  const buckets = categoryScores(state, memberId, day, today, memo, clean);
+  // `paceDay` is for the walks that bank their figures to pass: see bankedPaceDay.
+  const buckets = categoryScores(state, memberId, day, today, memo, clean, paceDay);
   const live = [...buckets.values()].filter((b) => b.eligible);
   const total = live.reduce((sum, b) => sum + CATEGORY_WEIGHT[b.category], 0);
 

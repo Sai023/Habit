@@ -8,6 +8,9 @@
 // does not already have — so there is nothing new to game. A day still cannot be worth more than
 // 115, and a day that went unreported still adds nothing.
 //
+// One difference from the board, in the past only: weeks before DAY_PACE_FROM (score.js) keep the
+// XP they banked, so a short week among them can be worth more here than its days on the board.
+//
 // ---- The three rules ----
 //
 // It only goes up. A bad week costs nothing already earned, and a level once reached is never
@@ -30,7 +33,7 @@
 // five years of showing up at 85 a day. Late levels are nine times rarer than early ones, which is
 // what makes them worth reaching, and the top is a real place rather than an asymptote.
 
-import { dayScore } from "./score.js";
+import { dayScore, bankedPaceDay } from "./score.js";
 import { addDays, isoDayOfWeek } from "./habits.js";
 
 export const LEVEL_MAX = 100;
@@ -160,11 +163,11 @@ function computeLifetime(state, memberId, today) {
   let reached = null;
   let nextAt = thresholdFor(2);
   const weeks = new Map();
-  // One memo for the whole walk. A weekly or monthly habit is scored once per period rather than
-  // once per day, which is most of the cost of two years of days.
+  // One memo for the whole walk. A weekly or monthly habit's period is read once rather than once
+  // per day, which is most of the cost of two years of days.
   const memo = new Map();
   for (let d = since; d <= yesterday; d = addDays(d, 1)) {
-    const score = dayScore(state, memberId, d, today, memo);
+    const score = dayScore(state, memberId, d, today, memo, null, bankedPaceDay(d, since));
     if (!score.scored) continue;
     const xp = score.pct + score.bonus;
     banked += xp;
@@ -186,7 +189,7 @@ function computeLifetime(state, memberId, today) {
   for (const [week, xp] of weeks) {
     if (!records.bestWeek || xp > records.bestWeek.xp) records.bestWeek = { week, xp };
   }
-  const now = dayScore(state, memberId, today, today, memo);
+  const now = dayScore(state, memberId, today, today, memo, null, bankedPaceDay(today, since));
   const provisional = now.scored ? now.pct + now.bonus : 0;
 
   const standing = levelFor(banked);
