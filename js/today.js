@@ -90,7 +90,7 @@ function weekModel(state, me, today, habit, start, target, value) {
   return {
     days, done, need: target, weekMet,
     // No "N by tonight" once the week is already won — the conflicting-instruction rule.
-    paceBy: weekMet ? null : expectedBy(habit, today),
+    paceBy: weekMet ? null : expectedBy(habit, today, target),
   };
 }
 

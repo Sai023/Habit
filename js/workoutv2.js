@@ -5,7 +5,7 @@
 // session with where it sits in the week, and the records. The session screen itself is the same
 // engine as before (workoutsheet.js), drawn in the layered frame.
 
-import { addDays, isoDayOfWeek, valueOn, targetFor } from "./habits.js";
+import { addDays, isoDayOfWeek, valueOn, targetFor, periodKey, periodStart, periodEnd } from "./habits.js";
 import { expectedBy } from "./score.js";
 import { SOURCE, PERIOD } from "./schema.js";
 import { sessionsOf, restDaysOf, lastSession, intervalsFor, MIN_INSIGHT_SESSIONS } from "./workout.js";
@@ -38,7 +38,7 @@ export function weekStrip(state, habit, me, today) {
  * counts too when the habit is fed by Health Connect, and the line says so once.
  */
 export function paceLine(habit, done, target, today, source = habit && habit.source) {
-  const expected = habit ? expectedBy({ ...habit, target }, today) : 0;
+  const expected = habit ? expectedBy(habit, today, target) : 0;
   let line = done + " of " + target + " · ";
   if (done >= target) line += "done for the week";
   else if (done >= expected) line += "on pace";
@@ -56,7 +56,11 @@ export function hubSub(target, period, program) {
 /** The number this week is judged against, for this person. */
 export function weeklyTarget(state, habit, me, today) {
   if (!habit) return 3;
-  const t = targetFor(state, habit, me, today);
+  // The same two days the score reads: the goal in force when the period opened, and where a
+  // taper has got to by its end. Asking about today instead showed a change before it counted.
+  const key = periodKey(today, habit.period, habit.monthStart);
+  const t = targetFor(state, habit, me,
+    periodEnd(key, habit.period, habit.monthStart), periodStart(key, habit.period, habit.monthStart));
   return Number.isFinite(t) && t > 0 ? Math.round(t) : Math.round(habit.target || 3);
 }
 

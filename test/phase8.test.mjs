@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { replay, addDays } from "../js/habits.js";
 import { ev, SOURCE, METRIC, AT_LEAST, AT_MOST, PERIOD } from "../js/schema.js";
 import { PROGRAMS } from "../js/programs.js";
-import { weekStrip, paceLine, hubSub, scheduleRows, doneThisWeek, todaySub, bestLines, shortDay } from "../js/workoutv2.js";
+import { weekStrip, paceLine, hubSub, weeklyTarget, scheduleRows, doneThisWeek, todaySub, bestLines, shortDay } from "../js/workoutv2.js";
 import { groupSub, habitRule, habitRows, retiredRows, peopleRows } from "../js/groupv2.js";
 
 let passed = 0;
@@ -60,6 +60,38 @@ test("the pace line agrees with the board's whole-number pace", () => {
   assert.equal(paceLine(gym, 2, 3, TODAY, SOURCE.MANUAL), "2 of 3 · on pace");
   assert.equal(paceLine(gym, 3, 3, TODAY, SOURCE.MANUAL), "3 of 3 · done for the week");
   assert.equal(hubSub(3, PERIOD.WEEK, PROGRAM), "3 a week · following " + PROGRAM.name);
+});
+
+/** Only a Workouts habit, three a week for the group, plus whatever the test adds. */
+function gymWorld(extra, over = {}) {
+  seq = 0;
+  return replay([
+    E(ev.member("me", "Sam"), at("2026-11-01", 6)),
+    E(ev.habit("gym", { name: "Workouts", tz: TZ, scored: true, period: PERIOD.WEEK, metric: METRIC.SESSIONS, direction: AT_LEAST, target: 3, aggregate: "sum", ...over }), at("2026-11-01", 6)),
+    ...extra(),
+  ]);
+}
+
+test("the hub judges the week on the goal the score does: a mid-week change waits for Monday", () => {
+  // A weekly goal is read at the start of its week. The hub read today's, so after raising three
+  // to five on a Tuesday it said "3 of 5" about a week the board counted as won.
+  const s = gymWorld(() => [
+    E(ev.goal("me", "gym", { target: 3 }), at("2026-11-01", 7)),
+    E(ev.goal("me", "gym", { target: 5 }), at("2026-11-24", 8)),
+  ]);
+  const gym = s.habits.get("gym");
+  assert.equal(weeklyTarget(s, gym, "me", TODAY), 3, "this week is still judged on three");
+  assert.equal(weeklyTarget(s, gym, "me", "2026-11-30"), 5, "and from Monday, five");
+});
+
+test("the hub reads a weekly taper where the week ends, as the score does", () => {
+  // The taper counts from the day the goal was set, a Wednesday here, so its first step falls
+  // inside the next week and the whole of that week is judged on the stepped number.
+  const s = gymWorld(
+    () => [E(ev.goal("me", "gym", { target: 3 }), at("2026-11-11", 8))],
+    { taper: { amount: 1, everyDays: 7 } },
+  );
+  assert.equal(weeklyTarget(s, s.habits.get("gym"), "me", "2026-11-16"), 4);
 });
 
 test("the schedule: each session where it sits this week, rest days in place", () => {

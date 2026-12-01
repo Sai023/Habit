@@ -184,9 +184,50 @@ test("the weekly expectation is a whole number, because nobody does 0.43 of a wo
   const s = world(["gym"]);
   const gym = s.habits.get("gym");
   assert.deepEqual(
-    [0, 1, 2, 3, 4, 5, 6].map((n) => expectedBy(gym, day(n))),
+    [0, 1, 2, 3, 4, 5, 6].map((n) => expectedBy(gym, day(n), 3)),
     [1, 1, 2, 2, 3, 3, 3],
   );
+});
+
+test("the pace is worked out from your own goal, not the group's number", () => {
+  // The group's Workouts says three and this member set four. The pace used to be three's, so
+  // Tuesday asked for one, and three of their four by Sunday scored full marks.
+  const mine = () => [E(ev.goal("m1", "gym", { target: 4 }), at(0))];
+  const none = world(["gym"], [], mine());
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6].map((n) => habitIn(none, "gym", n).expected),
+    [1, 2, 2, 3, 3, 4, 4],
+  );
+
+  const three = world(["gym"], [["gym", 0, 1], ["gym", 2, 1], ["gym", 4, 1]], mine());
+  assert.equal(habitIn(three, "gym", 6).score, 0.75, "three of their four by Sunday");
+});
+
+test("a goal below the group's is never asked for more than itself", () => {
+  // Their goal is two against the group's three. The group's pace marked them behind from
+  // Wednesday with one done, and from Friday asked for three of a goal of two.
+  const mine = () => [E(ev.goal("m1", "gym", { target: 2 }), at(0))];
+  const none = world(["gym"], [], mine());
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6].map((n) => habitIn(none, "gym", n).expected),
+    [1, 1, 1, 2, 2, 2, 2],
+  );
+
+  const one = world(["gym"], [["gym", 0, 1]], mine());
+  assert.equal(habitIn(one, "gym", 2).score, 1, "one by Wednesday is on a two-a-week pace");
+});
+
+test("a weekly goal that steps up on a taper takes its pace with it", () => {
+  // The member's target includes the taper. One more a week makes week three ask for five, so
+  // four done by that Sunday is four fifths, not more than the whole week.
+  const s = world(["steps"], [], [
+    E(ev.habit("gym", { ...HABITS.gym, taper: { amount: 1, everyDays: 7 }, tz: TZ, dayStartHour: 0 }), at(0)),
+    ...[14, 15, 16, 17].map((n) => E(ev.log("gym", "m1", day(n), 1, SOURCE.HEALTH_CONNECT), at(n))),
+  ]);
+  const sunday = habitIn(s, "gym", 20);
+  assert.equal(sunday.target, 5);
+  assert.equal(sunday.expected, 5);
+  assert.equal(sunday.score, 0.8);
 });
 
 test("weekly workouts are graded against that pace from Monday", () => {

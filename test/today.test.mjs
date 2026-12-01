@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { replay, addDays } from "../js/habits.js";
 import { ev, SOURCE, METRIC, AT_LEAST, AT_MOST, AGGREGATE, PERIOD } from "../js/schema.js";
 import { todayModel, layoutOf, isEvent, faceOf } from "../js/today.js";
+import { habitScore } from "../js/score.js";
+import { paceLine, weeklyTarget } from "../js/workoutv2.js";
 
 let passed = 0;
 const failures = [];
@@ -150,6 +152,29 @@ test("week card: once the goal is met the pace prompt is suppressed", () => {
   const c = card(todayModel(replay(evs2), "me", TODAY), "gym");
   assert.equal(c.weekMet, true);
   assert.equal(c.paceBy, null, "no conflicting 'N by tonight' once the week is won");
+});
+
+test("week card: Today, the score and the Workouts hub name one pace, and it is your own goal's", () => {
+  // Each of the three worked the pace out, and two used the group's number: Tuesday's score sheet
+  // said "the pace is 1" while the hub said two behind. The group's Workouts says three here; try
+  // a goal above it and one below it, every day of a week with nothing done yet.
+  const WANT = { 4: [1, 2, 2, 3, 3, 4, 4], 2: [1, 1, 1, 2, 2, 2, 2] };
+  const week = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays("2026-09-14", n));
+  for (const goal of [4, 2]) {
+    seq = 200;
+    const s = replay([
+      E(ev.member("me", "Sam"), at("2026-09-01", 6)),
+      E(ev.habit("gym", { name: "gym", metric: METRIC.SESSIONS, direction: AT_LEAST, target: 3, period: PERIOD.WEEK, aggregate: AGGREGATE.SUM, tz: TZ, scored: true }), at("2026-09-01", 6)),
+      E(ev.goal("me", "gym", { target: goal }), at("2026-09-01", 7)),
+    ]);
+    const gym = s.habits.get("gym");
+    const onToday = week.map((d) => card(todayModel(s, "me", d), "gym").paceBy);
+    const onScore = week.map((d) => habitScore(s, gym, "me", d).expected);
+    const onHub = week.map((d) => paceLine(gym, 0, weeklyTarget(s, gym, "me", d), d, SOURCE.MANUAL));
+    assert.deepEqual(onToday, WANT[goal], "goal " + goal + ": the Today card");
+    assert.deepEqual(onScore, WANT[goal], "goal " + goal + ": the score");
+    assert.deepEqual(onHub, WANT[goal].map((n) => `0 of ${goal} · ${n} behind pace`), "goal " + goal + ": the hub");
+  }
 });
 
 test("month card: how much of the target is in, where in the month we are, and whether anything is logged", () => {

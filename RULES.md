@@ -60,6 +60,7 @@ on the wrong one.
 | What the group sees of your number is yours | `js/habits.js` — `visibilityFor` | `test/personal.test.mjs` |
 | Which source feeds your habit is yours | `js/habits.js` — `sourceFor` | `test/goals.test.mjs` |
 | A habit's own target is a SEED, written only at birth | `js/edits.js` — `habitFields` | `test/edits.test.mjs` |
+| The weekly pace comes from your target (your goal and any taper), read as the score reads it, on every screen | `js/score.js` — `expectedBy`; `js/workoutv2.js` — `weeklyTarget` | `test/score.test.mjs`, `test/today.test.mjs`, `test/phase8.test.mjs` |
 | An edit screen shows what you last SET, not what is in force | `js/edits.js` — `goalToShow` | `test/edits.test.mjs` |
 
 ## The past is closed

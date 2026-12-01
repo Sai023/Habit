@@ -143,10 +143,15 @@ export function categoryFor(habit) {
  * Sunday: by tonight you should have done one, by Wednesday night two. That is a number you can
  * answer, and it is also what the card says, because a score computed against one figure and
  * displayed against another is worse than either.
+ *
+ * `target` is the number THIS person is judged against in this period: targetFor, with their own
+ * goal and any taper. The caller has to hand it over, because habit.target is only the group's
+ * seed. Reading that here paced a goal of four as three, and re-scored finished weeks whenever
+ * the group's number was edited.
  */
-export function expectedBy(habit, day) {
-  const target = Math.max(0, habit.target || 0);
-  if (target <= 0) return 0;
+export function expectedBy(habit, day, target) {
+  const goal = Math.max(0, target || 0);
+  if (goal <= 0) return 0;
   const days = habit.period === PERIOD.WEEK
     ? 7
     : daysInPeriod(periodKey(day, habit.period, habit.monthStart), habit.period, habit.monthStart).length;
@@ -154,7 +159,7 @@ export function expectedBy(habit, day) {
     ? isoDayOfWeek(day)
     : daysInPeriod(periodKey(day, habit.period, habit.monthStart), habit.period, habit.monthStart).indexOf(day) + 1;
   const through = Math.max(1, index) / days;
-  return Math.min(target, Math.ceil(target * through));
+  return Math.min(goal, Math.ceil(goal * through));
 }
 
 /**
@@ -300,7 +305,7 @@ export function habitScore(state, habit, memberId, day, today = null, memo = nul
 
   // Linear pace in whole units, penalised from Monday. Deliberate: the week is a race you can
   // fall behind in, and being told so on Tuesday is the whole point of running one.
-  const expected = expectedBy(habit, day);
+  const expected = expectedBy(habit, day, target);
   out.expected = expected;
   out.score = expected <= 0 ? 1 : Math.min(BONUS_CAP, got / expected);
   return remember(memo, memoKey, out);

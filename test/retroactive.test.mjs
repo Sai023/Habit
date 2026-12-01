@@ -94,6 +94,18 @@ test("changing a goal today does not re-score last week", () => {
   assert.equal(readSettled(group([E(ev.goal("a", "steps", { target: 9000 }), at(20))])), BEFORE);
 });
 
+test("changing the group's weekly number today does not re-score last week", () => {
+  // The weekly pace read the habit's number as it is now, so raising Workouts from three to five
+  // took finished weeks down with it, for somebody who never set a goal of their own.
+  const gym = (born, target) => habitOn("gym", born, {
+    metric: METRIC.SESSIONS, target, period: PERIOD.WEEK, aggregate: AGGREGATE.SUM,
+  });
+  const twoSessions = () => [1, 3].map((n) => E(ev.log("gym", "a", day(n), 1, SOURCE.MANUAL), at(n)));
+  const settled = readSettled(group([gym(0, 3), ...twoSessions()]));
+  const edited = readSettled(group([gym(0, 3), ...twoSessions(), gym(20, 5)]));
+  assert.equal(edited, settled);
+});
+
 test("opting out today does not re-score last week", () => {
   assert.equal(readSettled(group([E(ev.goal("b", "steps", { active: false }), at(20))])), BEFORE);
 });
