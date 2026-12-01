@@ -7,6 +7,7 @@
 
 import { addDays, daysBetween, isoDayOfWeek, isTracking, walk, valueOn } from "./habits.js";
 import { scoreOver, dayScore, categoryFor } from "./score.js";
+import { habitHues } from "./habitcolour.js";
 import { LEVEL_MAX } from "./levels.js";
 import { boardStart } from "./season.js";
 import { METRIC, PERIOD } from "./schema.js";
@@ -227,6 +228,7 @@ export function runText(n, period = "day") {
 /** Every habit's own run still alive, longest first. Off ones (opted out) are not yours to show. */
 export function runsGoing(state, me, today) {
   const out = [];
+  const hues = habitHues(state);
   for (const habit of state.habits.values()) {
     if (!isTracking(state, habit, me, today)) continue;
     let w = null;
@@ -236,6 +238,7 @@ export function runsGoing(state, me, today) {
       habitId: habit.habitId,
       name: habit.name || "Habit",
       category: categoryFor(habit),
+      hue: hues.get(habit.habitId),
       run: w.streak,
       text: runText(w.streak, habit.period),
     });

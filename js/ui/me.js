@@ -18,6 +18,7 @@ import {
   weeklyPoints, weekChart, runsGoing, noticeLine,
 } from "../me.js";
 import { crestFor, heroAward, STREAK_MATERIALS } from "../awardsv2.js";
+import { hueClass } from "../habitcolour.js";
 import { medal } from "./medal.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -195,12 +196,12 @@ function awardsRow(ctx, major, won, streak) {
   );
 }
 
-/** The runs still going, longest first, one row per habit in its category colour. */
+/** The runs still going, longest first, one row per habit in its own colour. */
 function runsSection(ctx, runs) {
   return el("section.v2-me-sec",
     el("div.v2-sec-head", el("b", "Runs going")),
     runs.length
-      ? el("div.v2-me-runs", runs.map((r) => el("button.v2-me-run.c-" + (r.category || "none"), {
+      ? el("div.v2-me-runs", runs.map((r) => el("button.v2-me-run." + hueClass(r.hue), {
           type: "button", onclick: () => ctx.onHabitDetail && ctx.onHabitDetail(r.habitId),
         },
           el("i.v2-me-run-dot", { "aria-hidden": "true" }),

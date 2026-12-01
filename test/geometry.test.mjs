@@ -56,15 +56,17 @@ test("dial segments are in proportion to what each habit is worth, gaps taken ou
   assert.ok(near(segs[0].a0, TOP + gap / 2), "the first segment starts at the top");
 });
 
-test("a segment says how much of its fill is the part's own", () => {
+test("an extra sits centred under its segment, on the dial's own scale", () => {
   const [a, b, c] = dialSegments([
-    { key: "a", weight: 10, fraction: 0.5, own: 0.2 },
-    { key: "b", weight: 10, fraction: 0.5 },
-    { key: "c", weight: 10, fraction: 0.5, own: 0.9 },
+    { key: "a", weight: 20, fraction: 1, extra: 3 },
+    { key: "b", weight: 15, fraction: 0, extra: 0 },
+    { key: "c", weight: 15, fraction: 1, extra: 99 },
   ]);
-  assert.ok(near(a.ownTo - a.a0, (a.a1 - a.a0) * 0.2), "its own part first");
-  assert.equal(b.ownTo, b.fillTo, "unsaid, all of it is its own");
-  assert.equal(c.ownTo, c.fillTo, "never past the fill");
+  const sweep = (s) => s.a1 - s.a0;
+  assert.ok(near(a.extraTo - a.extraFrom, sweep(a) * (3 / 20)), "three points as long as three of its own");
+  assert.ok(near((a.extraFrom + a.extraTo) / 2, (a.a0 + a.a1) / 2), "centred under it");
+  assert.equal(b.extraFrom, null, "nothing extra, nothing drawn");
+  assert.ok(near(c.extraTo - c.extraFrom, sweep(c)), "never longer than its segment");
 });
 
 test("parts worth nothing get no segment, and an over-full fraction never spills", () => {

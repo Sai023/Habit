@@ -11,6 +11,7 @@
 //     stopped get a line; a healthy sync and a working Pause say nothing at all.
 
 import { value, dayLabel, daysBetweenISO, ordinal, joinNames } from "./ui/format.js";
+import { extraText } from "./explain.js";
 import { PAUSE_METRICS } from "./schema.js";
 import { leaderboard } from "./score.js";
 import { boardStart } from "./season.js";
@@ -101,9 +102,15 @@ export function awayLine(away, today, stillCounting = []) {
 /**
  * What one row reads: the value, what it is measured against, and the one mark beside it (a tick
  * when done, Log when it is waiting on you). `quiet` dims a value that is a state rather than a
- * number; `warn` is the one amber word, kept for Pause not counting.
+ * number; `warn` is the one amber word, kept for Pause not counting. `extra` is the line under the
+ * row for what it adds for a short habit, never while it is not being counted.
  */
 export function rowFace(row, { pauseOff = false } = {}) {
+  const read = readRow(row, pauseOff);
+  return { ...read, extra: read.warn ? null : extraText(row) };
+}
+
+function readRow(row, pauseOff) {
   const v = (n) => value(row.metric, n);
   if (row.status === "rest") return face("Rest day", "", { quiet: true });
   if (pauseOff && PAUSE_METRICS.has(row.metric)) return face("Not counting", "", { warn: true });
@@ -189,9 +196,9 @@ export function scoreHeadline(view) {
 /**
  * The score sheet's meter list. In the dial's order, so the two read as one picture; each bar's
  * length is what the habit is worth (the longest is full width), its fill what it has earned, in
- * the whole points the headline adds up to. `own` is how far the fill is the habit's own; the rest
- * is another habit's extra. A waiting row with nothing covering it is "not logged" on an empty,
- * faded track.
+ * whole points. What a habit past its goal adds for a short one sits under its own bar (`extra`,
+ * as long as the same points on the bar), and the fills and extras add up to the headline. A
+ * waiting row reads "Not logged" on an empty, faded track.
  */
 export function scoreMeters(view, explained) {
   const byId = new Map(explained.lines.map((l) => [l.habitId, l]));
@@ -207,14 +214,17 @@ export function scoreMeters(view, explained) {
       habitId: id,
       name: line.name,
       category: line.category,
+      hue: line.hue,
       worth: line.worth,
       earned: line.earned,
       pending,
       quiet,
       width: line.worth / maxWorth,
       fill: line.earned / line.worth,
-      own: (line.earned - line.lifted) / line.worth,
-      valueText: quiet ? "not logged" : line.earned + " / " + line.worth,
+      extra: line.extra,
+      extraWidth: line.extra / line.worth,
+      extraText: line.extraText,
+      valueText: quiet ? "Not logged" : line.earned + " / " + line.worth,
       sentence: line.sentence,
     };
   });

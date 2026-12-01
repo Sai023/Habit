@@ -158,11 +158,12 @@ test("the score sheet's meters follow the dial and add up to the headline", () =
   const ex = explainDay(v);
   const meters = scoreMeters(v, ex);
   assert.deepEqual(meters.map((m) => m.habitId), v.segments.map((s) => s.key), "same order as the dial");
-  assert.equal(meters.reduce((s, m) => s + m.earned, 0), v.banked);
+  assert.equal(meters.reduce((s, m) => s + m.earned + m.extra, 0), v.banked);
   assert.ok(meters.some((m) => m.width === 1) && meters.every((m) => m.width > 0 && m.width <= 1));
-  // The apps limit's extra covers a point of the unlogged vape: shown, and none of it the vape's own.
   const p = meters.find((m) => m.habitId === "puffs");
-  assert.deepEqual([p.pending, p.own, p.valueText, p.quiet], [true, 0, "1 / " + p.worth, false]);
+  assert.deepEqual([p.pending, p.fill, p.valueText, p.quiet], [true, 0, "Not logged", true]);
+  const apps = meters.find((m) => m.habitId === "screen");
+  assert.ok(apps.extra > 0 && apps.extraText === "+" + apps.extra + " toward Vape puffs", String(apps.extraText));
   const s = meters.find((m) => m.habitId === "steps");
   assert.equal(s.valueText, s.earned + " / " + s.worth);
   assert.ok(meters.every((m) => m.fill >= 0 && m.fill <= 1));

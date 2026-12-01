@@ -7,7 +7,8 @@
 
 import { el } from "../dom.js";
 import { dayView } from "../dayview.js";
-import { dialSegments, arcPath } from "../geometry.js";
+import { dialSegments, arcPath, polar } from "../geometry.js";
+import { hueClass } from "../habitcolour.js";
 import { lifetime } from "../levels.js";
 import { levelMark } from "./levelmark.js";
 import { orderHabits, idsOf, moveTo, shift } from "../cardorder.js";
@@ -125,10 +126,11 @@ function notices(ctx, view) {
 }
 
 /**
- * The day dial: one arc per habit that counts, its length what the habit is worth today, filled to
- * what it has earned. Points another habit's extra covers are drawn paler, so they never read as
- * this habit's own. A habit waiting on a log keeps a faded track in its colour, so the gap reads as
- * "still to log" rather than "lost". The number in the middle is banked, never hoped.
+ * The day dial: one arc per habit that counts, in its own colour, its length what the habit is worth
+ * today, filled to what it has earned itself. What a habit past its goal adds for a short one is a
+ * short arc just inside it, with its "+N". A habit waiting on a log keeps an empty, faded track, so
+ * the gap reads as "still to log" rather than "lost". The number in the middle is banked, never
+ * hoped: the fills and the inner arcs add up to it.
  */
 function dial(view, ctx, faded) {
   const D = 220, R = D / 2, r = R * 0.84;
@@ -137,19 +139,20 @@ function dial(view, ctx, faded) {
   svg.setAttribute("width", String(D));
   svg.setAttribute("height", String(D));
   svg.setAttribute("aria-hidden", "true");
+  const draw = (tag, attrs, text) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text != null) node.textContent = text;
+    svg.append(node);
+  };
   for (const s of dialSegments(view.segments)) {
-    const cat = "c-" + (s.category || "none");
-    const track = document.createElementNS(SVG, "path");
-    track.setAttribute("d", arcPath(R, R, R, r, s.a0, s.a1));
-    track.setAttribute("class", "v2-dial-track " + cat + (s.pending ? " is-pending" : ""));
-    svg.append(track);
-    for (const [from, to, tint] of [[s.a0, s.ownTo, ""], [s.ownTo, s.fillTo, " is-lifted"]]) {
-      if (!(to > from + 1e-6)) continue;
-      const fill = document.createElementNS(SVG, "path");
-      fill.setAttribute("d", arcPath(R, R, R, r, from, to));
-      fill.setAttribute("class", "v2-dial-fill " + cat + tint);
-      svg.append(fill);
-    }
+    const hue = hueClass(s.hue);
+    draw("path", { d: arcPath(R, R, R, r, s.a0, s.a1), class: "v2-dial-track " + hue + (s.pending ? " is-pending" : "") });
+    if (s.fillTo > s.a0 + 1e-6) draw("path", { d: arcPath(R, R, R, r, s.a0, s.fillTo), class: "v2-dial-fill " + hue });
+    if (s.extraFrom == null) continue;
+    draw("path", { d: arcPath(R, R, r - 3, r - 9, s.extraFrom, s.extraTo), class: "v2-dial-extra " + hue });
+    const [x, y] = polar(R, R, r - 18, (s.extraFrom + s.extraTo) / 2);
+    draw("text", { x, y, class: "v2-dial-extra-n", "text-anchor": "middle", "dominant-baseline": "central" }, "+" + s.extra);
   }
   const bonus = view.hero.dayBonus > 0 ? "  ·  +" + view.hero.dayBonus + " bonus" : "";
   const face = el("span.v2-dial-face",
@@ -216,14 +219,16 @@ function rows(ctx, view, { alert, ctaHabitId, reordering }) {
 }
 
 function habitRow(row, habit, ctx, { face, isCta, reordering }) {
-  const cat = "c-" + (row.category || "none");
   const main = el("button.v2-row-main", {
     type: "button", disabled: reordering,
     onclick: () => ctx.onHabitDetail && ctx.onHabitDetail(habit.habitId),
-    "aria-label": (habit.name || "Habit") + ", " + face.value + (face.target ? " " + face.target : "") + (face.done ? ", done" : ""),
+    "aria-label": (habit.name || "Habit") + ", " + face.value + (face.target ? " " + face.target : "") + (face.done ? ", done" : "")
+      + (face.extra ? ", " + face.extra : ""),
   },
-    el("i.v2-dot." + cat),
-    el("span.v2-row-name", habit.name || "Habit"),
+    el("i.v2-dot." + hueClass(row.hue)),
+    el("span.v2-row-text",
+      el("span.v2-row-name", habit.name || "Habit"),
+      face.extra ? el("span.v2-row-extra", face.extra) : null),
     el("span.v2-row-val" + (face.quiet ? ".is-quiet" : "") + (face.warn ? ".is-warn" : ""),
       face.value,
       face.target ? el("span.v2-row-target", " " + face.target) : null),

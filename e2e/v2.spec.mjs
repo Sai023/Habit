@@ -54,6 +54,24 @@ test("new screens: Today, Board and Me each draw", async ({ page }) => {
   await expect(page.locator(".v2-dial")).toBeVisible();
 });
 
+test("new screens: each habit row has its own colour, and the dial and score sheet use the same ones", async ({ page }) => {
+  await page.goto(DEMO);
+
+  const dots = page.locator(".v2-row .v2-dot");
+  await expect(dots.first()).toBeVisible();
+  const colours = await dots.evaluateAll((list) => list.map((d) => getComputedStyle(d).backgroundColor));
+  expect(new Set(colours).size, colours.join(" ")).toBe(colours.length);
+  const dial = await page.locator(".v2-dial .v2-dial-fill, .v2-dial .v2-dial-extra").evaluateAll((list) => list.map((p) => getComputedStyle(p).fill));
+  expect(dial.length).toBeGreaterThan(0);
+  for (const c of dial) expect(colours).toContain(c);
+
+  await page.locator(".v2-dial").click();
+  await expect(page.locator(".sheet-layer .v2-meter-bar > i").first()).toBeAttached();
+  const bars = await page.locator(".sheet-layer .v2-meter-bar > i").evaluateAll((list) => list.map((b) => getComputedStyle(b).backgroundColor));
+  expect(bars.length).toBeGreaterThan(0);
+  for (const c of bars) expect(colours).toContain(c);
+});
+
 test("new screens: the score breakdown and a habit page open and close", async ({ page }) => {
   await page.goto(DEMO);
 

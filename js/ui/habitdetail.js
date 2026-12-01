@@ -47,7 +47,7 @@ import { historyList } from "./workouthistory.js";
 import { draftsInProgress } from "./workoutdraft.js";
 import { programCard } from "../workoutv2.js";
 import { AT_MOST, AGGREGATE, METRIC, PERIOD, AUTOMATIC_SOURCES } from "../schema.js";
-import { categoryFor } from "../score.js";
+import { habitHues, hueClass } from "../habitcolour.js";
 import { pendingGoal } from "../edits.js";
 import { habitSub, habitPills, lastEntryAt, lockedApps, coachLine } from "../habitlayer.js";
 import { hoursChart, focusNudge, weekFigures, timeSaved, HOUR_AXIS } from "../lockedv2.js";
@@ -802,7 +802,7 @@ export function openHabitDetail(host, {
     const sub = habitSub({ direction: habit.direction, period: native, metric: habit.metric, target: liveTarget, source: src, pending });
     const pills = habitPills({ entries: base, summary: sum, automatic, label, lastAt: lastEntryAt(state, habit, me), now });
     sheet.paint(
-      el("div.form.hd.hd-v2.c-" + (categoryFor(habit) || "none") + (reduce ? ".is-ceiling" : ""),
+      el("div.form.hd.hd-v2." + hueClass(habitHues(state).get(habit.habitId)) + (reduce ? ".is-ceiling" : ""),
         layerHeader({ title: habit.name || "Habit", sub, onClose: () => sheet.close(), grabber: false }),
         lockedSection(),
         chart(),

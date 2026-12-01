@@ -3,34 +3,21 @@
 // The v2 score sheet lists each habit with one plain sentence and what it earned out of what it was
 // worth. Words come from the row's own state, so a sentence can never disagree with the dial:
 // waiting is "not logged yet", a ceiling still under is "stay under to keep it", a week behind its
-// pace says the pace. And the numbers are dayView's own whole points, so the lines add up to the
-// day's banked total. That identity is tested.
+// pace says the pace. And the numbers are dayView's own whole points, so the lines and their extras
+// add up to the day's banked total. That identity is tested.
 
 import { value, dayLabel, joinNames } from "./ui/format.js";
 
-const WAITING = "Not logged yet.";
-const AT_NIGHT = "If it stays empty, it counts as a miss tonight.";
-
-/**
- * One habit's sentence, from a dayView row. Where another habit's extra covers some of its points,
- * it says whose, and how many.
- */
-export function rowSentence(row) {
-  const base = baseSentence(row);
-  const lifted = row.lifted || 0;
-  if (!(lifted > 0) || !base) return base;
-  const names = row.liftedFrom || [];
-  const by = "Beating your " + joinNames(names) + " target" + (names.length === 1 ? "" : "s");
-  if (row.status === "to-log") {
-    return `${WAITING} ${by} covers ${lifted} ${lifted === 1 ? "point" : "points"} of it for now. ${AT_NIGHT}`;
-  }
-  return `${base} ${by} lifted it by ${lifted}.`;
+/** "+2 toward Vape urges": what going past its goal adds for short habits. Null when nothing. */
+export function extraText(row) {
+  return row && row.gives > 0 ? `+${row.gives} toward ${joinNames(row.givesToward)}` : null;
 }
 
-function baseSentence(row) {
+/** One habit's sentence, from a dayView row, about its own day. extraText says what it adds. */
+export function rowSentence(row) {
   const v = (n) => value(row.metric, n);
   if (row.status === "rest") return "Booked rest today. It doesn't count for or against you.";
-  if (row.status === "to-log") return WAITING + " " + AT_NIGHT;
+  if (row.status === "to-log") return "Not logged yet. If it stays empty, it counts as a miss tonight.";
 
   switch (row.layout) {
     case "accumulation":
@@ -72,7 +59,9 @@ export function explainDay(view) {
     status: r.status,
     sentence: rowSentence(r),
     earned: r.points,
-    lifted: r.lifted,
+    extra: r.gives,
+    extraText: extraText(r),
+    hue: r.hue,
     worth: r.worth,
   }));
   const bonusFrom = view.rows.filter((r) => !r.awaiting && r.xp && r.xp.bonus > 0).map((r) => r.name);

@@ -10,8 +10,8 @@ import { replay } from "../js/habits.js";
 import { ev, SOURCE, METRIC, AT_LEAST, AT_MOST, AGGREGATE, PERIOD } from "../js/schema.js";
 import { todayModel } from "../js/today.js";
 import { dayView, awaitingLog, rowStatus, nextAction } from "../js/dayview.js";
-import { explainDay, rowSentence } from "../js/explain.js";
-import { scoreMeters, primaryAction } from "../js/todayv2.js";
+import { explainDay, rowSentence, extraText } from "../js/explain.js";
+import { scoreMeters, primaryAction, rowFace } from "../js/todayv2.js";
 import { dayScore } from "../js/score.js";
 import { value } from "../js/ui/format.js";
 
@@ -95,9 +95,8 @@ test("the dial has one segment per habit that counts, grouped by category, summi
     assert.ok(cats.slice(firstOf(c), lastOf(c) + 1).every((x) => x === c), "category " + c + " sits together");
   }
   const puffs = v.segments.find((s) => s.key === "puffs");
-  assert.equal(puffs.own, 0, "nothing of its own until it is logged");
-  assert.equal(puffs.pending, true);
-  assert.ok(v.segments.every((s) => s.own >= 0 && s.own <= s.fraction && s.fraction <= 1));
+  assert.deepEqual([puffs.fraction, puffs.extra, puffs.pending], [0, 0, true], "an unlogged habit is drawn empty");
+  assert.ok(v.segments.every((s) => s.fraction >= 0 && s.fraction <= 1 && Number.isInteger(s.extra) && s.extra >= 0));
 });
 
 test("the next action is the biggest habit waiting on a log, then a week behind pace", () => {
@@ -110,29 +109,31 @@ test("the next action is the biggest habit waiting on a log, then a week behind 
   assert.equal(nextAction([{ status: "done", worth: 10 }]), null, "a finished day has nothing to do");
 });
 
-const filledOf = (v) => v.segments.reduce((s, x) => s + x.fraction * x.weight, 0);
+// Everything the dial draws: each segment's own fill, and each extra under the habit that earned it.
+const drawnOf = (v) => v.segments.reduce((s, x) => s + x.fraction * x.weight + x.extra, 0);
+const totalOf = (lines) => lines.reduce((s, l) => s + l.earned + l.extra, 0);
 
-test("the sentences add up to the dial: the lines are the banked total", () => {
+test("the lines and their extras add up to the dial's number", () => {
   const v = dayView(world(), "me", TODAY);
   const ex = explainDay(v);
-  const earned = ex.lines.reduce((s, l) => s + l.earned, 0);
-  assert.equal(earned, v.banked, "whole points per line add up to the headline exactly");
+  assert.equal(totalOf(ex.lines), v.banked, "whole points add up to the headline exactly");
   assert.ok(ex.lines.every((l) => Number.isInteger(l.earned) && l.earned <= l.worth));
   assert.ok(ex.headline.includes("up to " + v.potential));
 });
 
-test("points lifted by a sibling's extra are handed to the habit they lifted, so the dial fills to the number", () => {
+test("a sibling's extra is shown under the habit that earned it, and the short habit shows only its own", () => {
   const v = dayView(world(), "me", TODAY);
-  const gym = row(v, "gym");
-  assert.ok(gym.lifted > 0, "steps past its goal lifts a short workout week");
-  assert.ok(rowSentence(gym).includes("Beating your steps target lifted it by " + gym.lifted + "."), rowSentence(gym));
-  assert.ok(Math.abs(filledOf(v) - v.banked) < 1e-9, `the dial fills ${filledOf(v)} for a headline of ${v.banked}`);
+  const steps = row(v, "steps"), gym = row(v, "gym");
+  assert.ok(steps.gives > 0, "steps past its goal covers part of a short workout week");
+  assert.equal(extraText(steps), "+" + steps.gives + " toward gym");
+  assert.equal(gym.gives, 0);
+  assert.ok(!rowSentence(gym).includes("extra") && !rowSentence(gym).includes("lifted"), rowSentence(gym));
+  assert.ok(Math.abs(drawnOf(v) - v.banked) < 1e-9, `the dial draws ${drawnOf(v)} for a headline of ${v.banked}`);
 });
 
 test("each sentence says what the row shows", () => {
   const v = dayView(world(), "me", TODAY);
-  assert.equal(rowSentence(row(v, "puffs")),
-    "Not logged yet. Beating your screen target covers 1 point of it for now. If it stays empty, it counts as a miss tonight.");
+  assert.equal(rowSentence(row(v, "puffs")), "Not logged yet. If it stays empty, it counts as a miss tonight.");
   // Numbers are written the way the device writes them, so compare against the same formatter.
   assert.ok(rowSentence(row(v, "steps")).startsWith(`${value(METRIC.STEPS, 12000)}, past your ${value(METRIC.STEPS, 10000)}`), rowSentence(row(v, "steps")));
   assert.ok(rowSentence(row(v, "screen")).endsWith("Stay under to keep it."), "a ceiling under its cap");
@@ -142,17 +143,19 @@ test("each sentence says what the row shows", () => {
   assert.equal(rowSentence(row(clean, "puffs")), "None today.");
 });
 
-// ---- 30 November, as reported ----
+// ---- 30 November and 1 December, as reported ----
 //
-// A Monday. Steps well past 6,000, no workout yet this week, 58 minutes of the two-hour Locked apps limit
-// and the vape not logged. Steps' extra lifts Workouts, which is the scoring rule. Locked apps' extra
-// covers a point of the unlogged vape, which the screen left out: it said 69 and drew 68, offered
-// "reach 84" when a clean log made 83, and gave Workouts a fourth point beside "lifted it by 3".
-const MONDAY = "2026-11-30";
-function monday({ steps = 6999, gym = 0, screen = 58, puffs = null, sleep = 450, save = 1000, apps = true } = {}) {
+// Monday: steps well past 6,000, no workout yet this week, 58 minutes of the two-hour Locked apps limit
+// and the vape not logged. Steps' extra covers part of the short workout week, which is the scoring
+// rule, and Locked apps' extra a point of the unlogged vape. The screen said 69 and drew 68, offered
+// "reach 84" when a clean log made 83, and gave Workouts a fourth point it had not earned. The next
+// day, "2 / 15" on the unlogged vape read as two urges logged. So an extra now shows under the habit
+// that earned it, and the habit it covers shows only its own.
+const MONDAY = "2026-11-30", TUESDAY = "2026-12-01";
+function monday({ day = MONDAY, steps = 6999, gym = 0, screen = 58, puffs = null, sleep = 450, save = 1000, apps = true } = {}) {
   seq = 0;
   const h = (id, name, o) => E(ev.habit(id, { name, tz: TZ, scored: true, period: PERIOD.DAY, ...o }), at("2026-10-01", 6));
-  const log = (id, n, source, ref) => (n == null ? [] : [E(ev.log(id, "me", MONDAY, n, source, ref), at(MONDAY))]);
+  const log = (id, n, source, ref) => (n == null ? [] : [E(ev.log(id, "me", day, n, source, ref), at(day))]);
   return replay([
     E(ev.member("me", "Sam"), at("2026-10-01", 6)),
     h("steps", "Steps", { metric: METRIC.STEPS, direction: AT_LEAST, target: 6000, source: SOURCE.HEALTH_CONNECT }),
@@ -173,26 +176,36 @@ function monday({ steps = 6999, gym = 0, screen = 58, puffs = null, sleep = 450,
 }
 const meterOf = (v, id) => scoreMeters(v, explainDay(v)).find((m) => m.habitId === id);
 
+const shown = (v) => explainDay(v).lines.map((l) => l.habitId + " " + l.earned + "/" + l.worth + (l.extra ? " +" + l.extra : ""));
+const segmentOf = (v, id) => v.segments.find((s) => s.key === id);
+
 test("30 Nov: the dial and the score sheet add up to the 69 in the middle", () => {
   const v = dayView(monday(), "me", MONDAY);
   assert.equal(v.banked, 69, "the scoring is unchanged");
-  assert.deepEqual(explainDay(v).lines.map((l) => l.habitId + " " + l.earned + "/" + l.worth),
-    ["steps 20/20", "gym 3/20", "screen 15/15", "puffs 1/15", "sleep 15/15", "save 15/15"]);
-  assert.ok(Math.abs(filledOf(v) - 69) < 1e-9, "the dial draws " + filledOf(v));
+  assert.deepEqual(shown(v),
+    ["steps 20/20 +3", "gym 0/20", "screen 15/15 +1", "puffs 0/15", "sleep 15/15", "save 15/15"]);
+  assert.ok(Math.abs(drawnOf(v) - 69) < 1e-9, "the dial draws " + drawnOf(v));
+  assert.deepEqual(["steps", "gym", "screen", "puffs"].map((id) => [segmentOf(v, id).fraction, segmentOf(v, id).extra]),
+    [[1, 3], [0, 0], [1, 1], [0, 0]]);
+  assert.equal(extraText(row(v, "steps")), "+3 toward Workouts");
+  assert.equal(extraText(row(v, "screen")), "+1 toward Vape urges");
+  assert.equal(rowSentence(row(v, "gym")), "0 of 4 this week. By today the pace is 1.");
 });
 
-test("30 Nov: what another habit's extra covers is drawn apart from a habit's own, and named", () => {
-  const v = dayView(monday(), "me", MONDAY);
-  const seg = (id) => v.segments.find((s) => s.key === id);
-  assert.deepEqual([seg("gym").own, seg("gym").fraction], [0, 3 / 20]);
-  assert.deepEqual([seg("puffs").own, seg("puffs").fraction, seg("puffs").pending], [0, 1 / 15, true]);
-  assert.equal(seg("steps").own, seg("steps").fraction);
-  assert.equal(rowSentence(row(v, "gym")), "0 of 4 this week. By today the pace is 1. Beating your Steps target lifted it by 3.");
-  assert.equal(rowSentence(row(v, "puffs")),
-    "Not logged yet. Beating your Locked apps target covers 1 point of it for now. If it stays empty, it counts as a miss tonight.");
-  const puffs = meterOf(v, "puffs");
-  assert.deepEqual([puffs.valueText, puffs.quiet, puffs.own, puffs.fill], ["1 / 15", false, 0, 1 / 15]);
-  assert.deepEqual([meterOf(v, "gym").own, meterOf(v, "gym").fill], [0, 3 / 20]);
+test("1 Dec: the unlogged vape reads not logged, and its 2 points sit under Locked apps", () => {
+  const v = dayView(monday({ day: TUESDAY, steps: 2848, screen: 15, sleep: 423 }), "me", TUESDAY);
+  assert.equal(v.banked, 56, "as on the phone");
+  assert.deepEqual(shown(v),
+    ["steps 9/20", "gym 0/20", "screen 15/15 +2", "puffs 0/15", "sleep 15/15", "save 15/15"]);
+  assert.deepEqual([segmentOf(v, "puffs").fraction, segmentOf(v, "puffs").extra, segmentOf(v, "puffs").pending], [0, 0, true]);
+  const vape = meterOf(v, "puffs");
+  assert.deepEqual([vape.valueText, vape.quiet, vape.fill, vape.extra], ["Not logged", true, 0, 0]);
+  assert.equal(vape.sentence, "Not logged yet. If it stays empty, it counts as a miss tonight.");
+  const apps = meterOf(v, "screen");
+  assert.deepEqual([apps.valueText, apps.extra, apps.extraWidth, apps.extraText], ["15 / 15", 2, 2 / 15, "+2 toward Vape urges"]);
+  assert.equal(rowFace(row(v, "puffs")).value, "Not logged");
+  assert.equal(rowFace(row(v, "screen")).extra, "+2 toward Vape urges", "the Today row says it under Locked apps");
+  assert.equal(rowFace(row(v, "puffs")).extra, null);
 });
 
 test("30 Nov: 'reach' is what a clean log really makes the day", () => {
@@ -211,12 +224,14 @@ test("'reach' counts what a clean log's own extra does for a short habit", () =>
   assert.ok(clean > v.banked + row(v, "puffs").worth, clean + " from " + v.banked);
 });
 
-test("with nothing covering it, a habit waiting on a log stays empty", () => {
+test("with nothing to spare, no extra shows", () => {
   // Exactly on the limit is a pass with nothing to spare.
   const v = dayView(monday({ screen: 120 }), "me", MONDAY);
-  assert.equal(v.segments.find((s) => s.key === "puffs").fraction, 0);
+  assert.equal(row(v, "screen").gives, 0);
+  assert.equal(extraText(row(v, "screen")), null);
+  assert.equal(meterOf(v, "screen").extraText, null);
   const puffs = meterOf(v, "puffs");
-  assert.deepEqual([puffs.valueText, puffs.fill, puffs.quiet], ["not logged", 0, true]);
+  assert.deepEqual([puffs.valueText, puffs.fill, puffs.quiet], ["Not logged", 0, true]);
 });
 
 test("across many days: the numbers add up, and no habit gets points or credit it cannot have", () => {
@@ -237,8 +252,8 @@ test("across many days: the numbers add up, and no habit gets points or credit i
     const state = monday(p);
     const v = dayView(state, "me", MONDAY);
     const lines = new Map(explainDay(v).lines.map((l) => [l.habitId, l]));
-    assert.equal([...lines.values()].reduce((s, l) => s + l.earned, 0), v.banked, "lines " + day);
-    assert.ok(Math.abs(filledOf(v) - v.banked) < 1e-9, "dial " + day);
+    assert.equal(totalOf([...lines.values()]), v.banked, "lines " + day);
+    assert.ok(Math.abs(drawnOf(v) - v.banked) < 1e-9, "dial " + day);
 
     const waiting = v.rows.filter((r) => r.awaiting && r.worth > 0);
     if (waiting.length) {
@@ -248,16 +263,26 @@ test("across many days: the numbers add up, and no habit gets points or credit i
     } else assert.equal(v.potential, v.banked, "nothing waiting " + day);
 
     for (const category of dayScore(state, "me", MONDAY, MONDAY).categories) {
-      const extra = category.habits.some((h) => h.eligible && h.score > 1);
-      for (const h of category.habits.filter((x) => x.eligible)) {
+      const live = category.habits.filter((x) => x.eligible);
+      const short = live.filter((x) => x.score < 1).map((x) => x.habit.name);
+      for (const h of live) {
         const line = lines.get(h.habit.habitId);
-        const said = /(?:lifted it by|covers) (\d+)/.exec(line.sentence);
-        const where = h.habit.habitId + " " + line.earned + "/" + line.worth + " " + day;
+        const each = category.share / live.length;
+        const own = each * Math.min(1, h.score);
+        const where = h.habit.habitId + " " + line.earned + "/" + line.worth + " +" + line.extra + " " + day;
         assert.ok(line.earned >= 0 && line.earned <= line.worth, "within its worth: " + where);
+        assert.ok(line.earned >= Math.floor(own - 1e-6) && line.earned <= Math.ceil(own + 1e-6), "only its own: " + where);
         if (h.score >= 1) assert.equal(line.earned, line.worth, "full reads full: " + where);
-        if (h.score === 0 && !extra) assert.equal(line.earned, 0, "nothing stays nothing: " + where);
-        if (said) assert.ok(extra && Number(said[1]) >= 1 && Number(said[1]) <= line.earned, "a real lift: " + where);
+        if (h.score === 0) assert.equal(line.earned, 0, "nothing stays nothing: " + where);
+        if (line.extra > 0) {
+          assert.ok(h.score > 1 && short.length && line.extra <= Math.ceil(each * (h.score - 1) + 1e-6), "a real extra: " + where);
+          const to = line.extraText.replace("+" + line.extra + " toward ", "").split(/, | and /);
+          assert.ok(to.length && to.every((n) => short.includes(n)), "toward a short habit: " + line.extraText + " " + where);
+        } else assert.equal(line.extraText, null, "no extra, no words: " + where);
       }
+    }
+    for (const r of waiting) {
+      if (r.points === 0) assert.equal(meterOf(v, r.habitId).valueText, "Not logged", "reads not logged " + day);
     }
   }
 });

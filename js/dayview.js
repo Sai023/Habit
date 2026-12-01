@@ -9,13 +9,13 @@
 //     an unlogged vape as "clean", the perfect day, which is what people read. Here it is waiting:
 //     banked is the engine's figure, and potential is the engine's figure for the day with what is
 //     waiting logged clean. Adding its worth on top is not the same: see below.
-//   • Where the over-delivery went. A habit past its goal lifts a short sibling in its category
+//   • Where the over-delivery went. A habit past its goal covers a short sibling in its category
 //     before anything is banked as bonus, so a category's points are more than its habits earned
-//     directly. Those lifted points are shown on the habits they lifted, one still waiting on its
-//     log included, apart from a habit's own and named. The dial's fill, the score sheet's lines
-//     and the headline are the same whole numbers.
-//   • What does the day dial draw: one segment per habit, sized by what it is worth, grouped by
-//     category so the colours sit together.
+//     directly. That extra is shown under the habit that earned it, and a short habit shows only its
+//     own: an unlogged one stays empty. The dial, the score sheet's lines and their extras are the
+//     same whole numbers, and they add up to the headline.
+//   • What does the day dial draw: one segment per habit in its own hue, sized by what it is worth,
+//     grouped by category.
 //   • What state does each row show, in the v2 list's few words.
 //   • What is the one thing to do next.
 //
@@ -25,6 +25,7 @@ import { todayModel } from "./today.js";
 import { sourceFor, EXEMPT } from "./habits.js";
 import { SOURCE, PERIOD } from "./schema.js";
 import { categoryFor, CATEGORY_ORDER, dayScore, apportion } from "./score.js";
+import { habitHues } from "./habitcolour.js";
 
 /**
  * A daily habit you log yourself, with nothing logged yet today and nothing excusing it: it is
@@ -83,32 +84,28 @@ export function nextAction(rows, gainOf = (r) => r.worth) {
 
 /**
  * Where today's points sit, in the engine's own exact figures: each habit's share of the day, what
- * it earned itself and what a sibling's extra covers.
+ * it earned itself, and what its going past its goal adds for short habits in its category.
  *
  * The engine scores a category as one: a habit past its goal covers a short one in the same
- * category before anything is banked as bonus. It does not say which short one, so that is the
- * screen's choice: habits with a number of their own first, then one still waiting on its log,
- * which the engine counts as a miss until then. Returns habitId → { share, own, lift, from }.
+ * category before anything is banked as bonus. The screen puts that under the habit that earned it.
+ * Where several went past, they share it by how far each went. Returns
+ * habitId → { share, own, give, toward }.
  */
-export function pointsFrom(scored, rows) {
-  const byId = new Map((rows || []).map((r) => [r.habitId, r]));
+export function pointsFrom(scored) {
   const out = new Map();
   for (const category of (scored && scored.categories) || []) {
     const live = category.habits.filter((h) => h.eligible);
     if (!live.length || !(category.share > 0)) continue;
     const each = category.share / live.length;
-    const parts = live.map((h) => ({ id: h.habit.habitId, own: each * Math.min(1, h.score), lift: 0 }));
-    const from = live.filter((h) => h.score > 1).map((h) => h.habit.name || "a habit");
-    let spare = category.points - parts.reduce((s, p) => s + p.own, 0);
-    for (const waitingNow of [false, true]) {
-      const short = parts.filter((p) => byId.has(p.id) && !!byId.get(p.id).awaiting === waitingNow && each > p.own);
-      const gap = short.reduce((s, p) => s + each - p.own, 0);
-      if (!(spare > 1e-9) || !(gap > 0)) continue;
-      const taken = Math.min(spare, gap);
-      for (const p of short) p.lift = (taken * (each - p.own)) / gap;
-      spare -= taken;
+    const parts = live.map((h) => ({ h, own: each * Math.min(1, h.score), past: each * Math.max(0, h.score - 1) }));
+    // What the category earned beyond its habits' own points: spent covering the short ones.
+    const covered = category.points - parts.reduce((s, p) => s + p.own, 0);
+    const past = parts.reduce((s, p) => s + p.past, 0);
+    const toward = parts.filter((p) => p.h.score < 1).map((p) => p.h.habit.name || "a habit");
+    for (const p of parts) {
+      const give = covered > 1e-9 && past > 0 ? (covered * p.past) / past : 0;
+      out.set(p.h.habit.habitId, { share: each, own: p.own, give, toward: give > 0 ? toward : [] });
     }
-    for (const p of parts) out.set(p.id, { share: each, own: p.own, lift: p.lift, from: p.lift > 0 ? from : [] });
   }
   return out;
 }
@@ -116,33 +113,39 @@ export function pointsFrom(scored, rows) {
 const exactly = (n) => Math.round(n * 1e9) / 1e9; // floating-point dust off before rounding
 
 /**
- * The day's points and worths as whole numbers, once, for the dial and the score sheet alike. Every
- * number is the engine's exact figure rounded up or down, and the points add up to the headline. So
- * a habit with nothing keeps nothing, a full one reads full, and no point moves to another habit to
- * make a total.
+ * The day's points, extras and worths as whole numbers, once, for the dial and the score sheet
+ * alike. Every number is the engine's exact figure rounded up or down, and the points and extras
+ * together add up to the headline. So a habit with nothing keeps nothing, a full one reads full,
+ * and no point moves to another habit to make a total.
  *
- * [parts] are { share, earned } in exact points. A worth is the share where that is a whole number;
- * where it is not (a category missing from the day), it is the points plus what is missing, rounded
- * the same way.
+ * [parts] are { share, own, give } in exact points. A worth is the share where that is a whole
+ * number; where it is not (a category missing from the day), it is the points plus what is
+ * missing, rounded the same way.
  */
 export function wholePoints(parts, banked) {
-  const list = (parts || []).map((p) => ({ share: exactly(p.share), earned: exactly(p.earned) }));
-  const points = apportion(list.map((p) => p.earned), banked, list.map((p) => Math.ceil(p.earned)));
+  const list = (parts || []).map((p) => ({ share: exactly(p.share), own: exactly(p.own), give: exactly(p.give) }));
+  const cells = [...list.map((p) => p.own), ...list.map((p) => p.give)];
+  const rounded = apportion(cells, banked, cells.map((n) => Math.ceil(n)));
+  const points = rounded.slice(0, list.length);
   const uneven = (p) => !Number.isInteger(p.share);
   const missed = apportion(
-    list.filter(uneven).map((p) => exactly(p.share - p.earned)),
-    100 - banked - list.reduce((s, p, i) => s + (uneven(p) ? 0 : p.share - points[i]), 0),
-    list.filter(uneven).map((p) => Math.ceil(exactly(p.share - p.earned))),
+    list.filter(uneven).map((p) => exactly(p.share - p.own)),
+    100 - list.reduce((s, p, i) => s + (uneven(p) ? points[i] : p.share), 0),
+    list.filter(uneven).map((p) => Math.ceil(exactly(p.share - p.own))),
   );
   let k = 0;
-  return list.map((p, i) => ({ points: points[i], worth: uneven(p) ? points[i] + missed[k++] : p.share }));
+  return list.map((p, i) => ({
+    points: points[i],
+    gives: rounded[list.length + i],
+    worth: uneven(p) ? points[i] + missed[k++] : p.share,
+  }));
 }
 
 /**
  * The whole v2 Today. `banked` is the engine's figure for today; `potential` is what the engine
  * makes of the day with everything waiting on a log logged clean. They are equal on a day with
- * nothing waiting. `segments` feed geometry.dialSegments directly, and their fills add up to
- * `banked`.
+ * nothing waiting. `segments` feed geometry.dialSegments directly, and their fills and extras add
+ * up to `banked`.
  */
 export function dayView(state, me, today, now = Date.now()) {
   const model = todayModel(state, me, today, now);
@@ -159,27 +162,24 @@ export function dayView(state, me, today, now = Date.now()) {
   });
 
   const banked = model.hero.dayXp;
-  const places = pointsFrom(model.scored, base);
+  const places = pointsFrom(model.scored);
   const counted = base.filter((r) => places.has(r.habitId));
-  const whole = wholePoints(counted.map((r) => {
-    const place = places.get(r.habitId);
-    return { share: place.share, earned: place.own + place.lift };
-  }), banked);
+  const whole = wholePoints(counted.map((r) => places.get(r.habitId)), banked);
   const wholeById = new Map(counted.map((r, i) => [r.habitId, whole[i]]));
+  const hues = habitHues(state);
 
   const rows = base.map((r) => {
-    const place = places.get(r.habitId) || { own: 0, lift: 0, from: [] };
-    const { points = 0, worth = 0 } = wholeById.get(r.habitId) || {};
-    // The whole points a sibling's extra covers: all of them where the habit earned none itself.
-    const lifted = !(place.lift > 1e-9) ? 0 : place.own > 0 ? Math.min(points, Math.round(place.lift)) : points;
+    const place = places.get(r.habitId) || { own: 0, toward: [] };
+    const { points = 0, gives = 0, worth = 0 } = wholeById.get(r.habitId) || {};
     return {
       ...r,
+      hue: hues.get(r.habitId),
       status: rowStatus(r, r.awaiting),
       worth,
       points,
       earnedNow: place.own,
-      lifted,
-      liftedFrom: lifted > 0 ? place.from : [],
+      gives,
+      givesToward: gives > 0 ? place.toward : [],
     };
   });
 
@@ -201,9 +201,10 @@ export function dayView(state, me, today, now = Date.now()) {
       key: r.habitId,
       name: r.name,
       category: r.category,
+      hue: r.hue,
       weight: r.worth,
       fraction: r.points / r.worth,
-      own: (r.points - r.lifted) / r.worth,
+      extra: r.gives,
       pending: r.awaiting,
     }));
 
