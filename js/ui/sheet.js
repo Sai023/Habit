@@ -75,8 +75,12 @@ let openCount = 0;
  *
  * `onClose` fires exactly once, however the sheet went away — dismissed or closed by its own
  * button — so callers can refresh on the way out without tracking which happened.
+ *
+ * `onBack` is for a sheet with steps of its own (Settings: a search, a page inside it). Back and
+ * Escape call it first, and close the sheet only when it returns false. The backdrop, the drag and
+ * the close button still close outright.
  */
-export function openSheet(host = document.body, { onClose, variant = null } = {}) {
+export function openSheet(host = document.body, { onClose, variant = null, onBack = null } = {}) {
   let closed = false;
   openCount++;
   if (openCount === 1) setSheetOpen(true);
@@ -112,7 +116,14 @@ export function openSheet(host = document.body, { onClose, variant = null } = {}
     if (toldHeight() <= 0) layer.classList.add("sheet-stuck");
   }
 
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const back = () => { if (onBack && onBack()) return; close(); };
+  // Only the sheet on top answers, so Escape steps back through a stack one sheet at a time. The
+  // sheet underneath hears the key first, while the one above it is still there.
+  const onKey = (e) => {
+    if (e.key !== "Escape") return;
+    const stack = document.querySelectorAll(".sheet-layer");
+    if (stack[stack.length - 1] === layer) back();
+  };
   document.addEventListener("keydown", onKey);
   host.append(layer);
   attachDrag(layer, close);
@@ -120,7 +131,7 @@ export function openSheet(host = document.body, { onClose, variant = null } = {}
   // A plain DOM expando rather than a module-level registry, so it works from a global that has
   // no reason to import this module and no way to know which layer is "on top" except by asking
   // the DOM, which already keeps them in open order.
-  layer.__close = close;
+  layer.__close = back;
 
   function close() {
     if (closed) return; // dismissing twice must not fire onClose twice

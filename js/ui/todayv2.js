@@ -11,6 +11,7 @@ import { dialSegments, arcPath, polar } from "../geometry.js";
 import { hueClass } from "../habitcolour.js";
 import { lifetime } from "../levels.js";
 import { levelMark } from "./levelmark.js";
+import { settingsButton } from "./settingsbutton.js";
 import { orderHabits, idsOf, moveTo, shift } from "../cardorder.js";
 import { loadOrder, startDrag } from "./cardorder.js";
 import { travelPeriod, isTracking, rawDayStatus, EXEMPT } from "../habits.js";
@@ -34,7 +35,6 @@ function icon(kind, size = 20) {
     check: [["polyline", { points: "20 6 9 17 4 12" }]],
     chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
     alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["line", { x1: 12, y1: 9, x2: 12, y2: 13 }], ["line", { x1: 12, y1: 17, x2: 12.01, y2: 17 }]],
-    menu: [["line", { x1: 4, y1: 7, x2: 20, y2: 7 }], ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }], ["line", { x1: 4, y1: 17, x2: 20, y2: 17 }]],
     grip: [["circle", { cx: 9, cy: 6, r: 1 }], ["circle", { cx: 15, cy: 6, r: 1 }], ["circle", { cx: 9, cy: 12, r: 1 }], ["circle", { cx: 15, cy: 12, r: 1 }], ["circle", { cx: 9, cy: 18, r: 1 }], ["circle", { cx: 15, cy: 18, r: 1 }]],
     up: [["polyline", { points: "18 15 12 9 6 15" }]],
     down: [["polyline", { points: "6 9 12 15 18 9" }]],
@@ -99,7 +99,7 @@ function header(ctx, view, reordering) {
           "aria-label": "Level " + life.level + ", " + life.title,
         }, levelMark(life, 44, { tip: life.span ? (life.today / life.span) * 100 : 0 }))
       : null,
-    el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenHabits(), "aria-label": "Menu" }, icon("menu", 22)),
+    settingsButton(() => ctx.onOpenHabits()),
   );
 }
 
@@ -166,8 +166,9 @@ function dial(view, ctx, faded) {
   );
 }
 
+/** Pause switched off. A 7.11 app opens Android's switch itself; older ones, their settings. */
 function alertCard(alert, ctx) {
-  const go = ctx.focusSettings && ctx.onOpenFocus ? ctx.onOpenFocus : ctx.onOpenSettings;
+  const go = ctx.onPauseOff || (ctx.focusSettings && ctx.onOpenFocus ? ctx.onOpenFocus : ctx.onOpenSettings);
   return el("button.v2-alert", { type: "button", onclick: () => go && go() },
     el("span.v2-alert-ic", icon("alert", 20)),
     el("span.v2-alert-text", el("b", alert.title), el("span", alert.sub)),

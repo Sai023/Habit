@@ -707,13 +707,26 @@
 .v2-list-text span { font-size: var(--fs-small); color: var(--dim); line-height: 18px; }
 .v2-list-value { flex: none; font-size: var(--fs-small); font-weight: 700; color: var(--text); }
 .v2-list-value.is-off { color: var(--dim); font-weight: 500; }
-.v2-group-actions { margin-top: 18px; }
-.v2-group-actions .v2-cta, .v2-group-actions .v2-quiet { flex: 1; min-width: 0; margin-top: 0; }
-.sheet.v2 .v2-group-actions .v2-cta { margin-top: 0; }
-.v2-group-retired { margin-top: 26px; }
-.v2-group-invite { margin-top: 24px; }
 .v2-group-merge { margin-top: 14px; }
-.v2-group .v2-board-links { margin-top: 18px; }
+
+/* ---- Settings: the group, this phone and the app, in one searchable screen ---- */
+/* A steady height, so a search that narrows the list does not slide the search box down. */
+.sheet.v2-settings-sheet { min-height: min(88vh, 100%); }
+.v2-set-search { width: 100%; height: 46px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-body); }
+.v2-set-search::placeholder { color: var(--dim); }
+.v2-set-status { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: var(--r); background: var(--bg); text-align: left; }
+.v2-set-status-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
+.v2-set-status.is-warn { background: rgba(240, 180, 41, 0.12); box-shadow: inset 0 0 0 1px var(--amber); }
+.v2-set-status.is-warn .v2-set-status-dot { background: var(--amber); }
+.v2-set-section { margin-top: 24px; }
+.v2-set-section .v2-sec-head { margin-bottom: 0; }
+.v2-set-section .v2-list { margin-top: 2px; }
+.v2-set-results { margin-top: 10px; }
+.v2-set-go { flex: none; display: grid; color: var(--dim); }
+.v2-set-row.is-danger b { color: var(--danger); }
+.v2-set-none { margin: 28px 0 0; font-size: var(--fs-small); color: var(--dim); text-align: center; }
+/* The back arrow of a page inside a layer, level with the title beside it. */
+.v2-head .v2-top-back { margin-top: -6px; }
 
 /* ---- The older sheets in the layered style ----
    Screens rebuilt after the first v2 layers reuse their existing parts (chips, headings, notes,

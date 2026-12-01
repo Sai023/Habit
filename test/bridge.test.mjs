@@ -18,7 +18,7 @@
 // all", written so that adding one to the shell without adding it here fails here.
 
 import assert from "node:assert/strict";
-import { installBridge, caps, setSheetOpen, shellToday, readPause, readPhoneToday } from "../js/bridge.js";
+import { installBridge, caps, setSheetOpen, shellToday, readPause, readPhoneToday, openPhoneSetting } from "../js/bridge.js";
 
 let passed = 0;
 const failures = [];
@@ -34,7 +34,7 @@ function test(name, fn) {
  * separate repositories that cannot import from each other — which is the whole reason the drift
  * this file catches is possible in the first place.
  */
-const FLAGS = ["healthConnect", "embedded", "focusSettings", "manualSync", "video", "focusHoursLink"];
+const FLAGS = ["healthConnect", "embedded", "focusSettings", "manualSync", "video", "focusHoursLink", "settingsPages"];
 
 /**
  * Announced, but not a flag — it carries a NAME.
@@ -181,6 +181,47 @@ test("setSheetOpen tells the shell whether a sheet is open, true and false alike
     sheetCalls.map(([name, json]) => [name, JSON.parse(json).open]),
     [["setSheetOpen", true], ["setSheetOpen", false]],
   );
+});
+
+// 7.11: one Settings screen. The phone sends what its pages are set to, and opens one at a time.
+test("the phone's settings are read off the announcement", () => {
+  announce({ version: 1, embedded: true, settingsPages: true, phoneSettings: { budgetMinutes: 120, apps: 5, name: "Sam" } });
+  const sent = shellToday().phoneSettings;
+  assert.deepEqual([sent.budgetMinutes, sent.apps, sent.name], [120, 5, "Sam"]);
+  announce({ version: 1, embedded: true });
+  assert.equal(shellToday().phoneSettings, null, "an older app sends none");
+});
+
+test("opening a phone setting names the page, or opens the closest thing an older app has", () => {
+  const opened = (payload, page) => {
+    const calls = fakeShell();
+    installBridge({});
+    globalThis.HabitBridge.onBridgeReady(JSON.stringify(payload));
+    calls.length = 0;
+    const ok = openPhoneSetting(page);
+    return [ok, calls.map(([name, json]) => [name, JSON.parse(json || "{}")])];
+  };
+  assert.deepEqual(opened({ version: 1, embedded: true, settingsPages: true }, "apps"), [true, [["openPhoneSetting", { page: "apps" }]]]);
+  assert.deepEqual(opened({ version: 1, embedded: true, focusSettings: true }, "budget"), [true, [["openFocus", {}]]]);
+  assert.deepEqual(opened({ version: 1, embedded: true }, "apps"), [true, [["openSettings", {}]]]);
+  assert.deepEqual(opened({ version: 1, embedded: false }, "apps"), [false, []]);
+});
+
+// The status line needs Health Connect, so the phone sends its settings again once it knows, and
+// again when one of its pages closes, without announcing everything afresh.
+test("the phone can send its settings on their own, and the page is told", () => {
+  let told = 0;
+  fakeShell();
+  installBridge({ onPhoneSettings: () => { told += 1; } });
+  globalThis.HabitBridge.onBridgeReady(JSON.stringify({ version: 1, embedded: true, settingsPages: true, pause: { accessibility: true } }));
+  globalThis.HabitBridge.onPhoneSettings(JSON.stringify({ budgetMinutes: 90, status: { ok: true, title: "Everything's working", page: "health" } }));
+  assert.equal(told, 1);
+  assert.equal(shellToday().phoneSettings.budgetMinutes, 90);
+  assert.equal(shellToday().phoneSettings.status.title, "Everything's working");
+  assert.equal(shellToday().pause.accessibility, true, "the rest of what the phone said is kept");
+  globalThis.HabitBridge.onPhoneSettings("junk");
+  assert.equal(told, 1, "nonsense changes nothing");
+  assert.equal(shellToday().phoneSettings.budgetMinutes, 90);
 });
 
 if (failures.length) {

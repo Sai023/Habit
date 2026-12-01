@@ -9,6 +9,7 @@ import { el } from "../dom.js";
 import { seasonProgress } from "../season.js";
 import { boardSub, raceBoard, raceTitle, silentNote } from "../boardv2.js";
 import { boardMoments } from "../moments.js";
+import { settingsButton } from "./settingsbutton.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -19,7 +20,6 @@ function icon(kind, size = 20) {
   }
   const shapes = {
     chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
-    menu: [["line", { x1: 4, y1: 7, x2: 20, y2: 7 }], ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }], ["line", { x1: 4, y1: 17, x2: 20, y2: 17 }]],
     alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["line", { x1: 12, y1: 9, x2: 12, y2: 13 }], ["line", { x1: 12, y1: 17, x2: 12.01, y2: 17 }]],
     flame: [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" }]],
   }[kind] || [];
@@ -53,7 +53,7 @@ export function boardV2(ctx, extras = {}) {
         ? el("button.v2-chip", { type: "button", onclick: () => (ctx.onSeasonSheet || ctx.onSeasons)() },
             season.index ? "Season " + season.index : "Season", icon("chevron", 16))
         : null,
-      el("button.v2-top-menu", { type: "button", onclick: () => ctx.onOpenHabits(), "aria-label": "Menu" }, icon("menu", 22)),
+      settingsButton(() => ctx.onOpenHabits()),
     ),
 
     silent && mine

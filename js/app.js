@@ -14,7 +14,7 @@ import { dayKey, latestGoal, travelPeriod, addDays, groupDayHabit } from "./habi
 import { workoutLog } from "./workout.js";
 import { windowsToRead } from "./vitals.js";
 import { HABIT_DEFAULTS, PERIOD, MAX_BACKFILL_DAYS } from "./schema.js";
-import { installBridge, caps, isNative, setSyncConfig, openSettings, onAppResume, shellToday } from "./bridge.js";
+import { installBridge, caps, isNative, setSyncConfig, onAppResume, shellToday } from "./bridge.js";
 import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
@@ -33,7 +33,8 @@ const inviteParam = params.get("i")
 
 /**
  * Whether this device shows the v2 Today: `?v2=1` turns it on and is remembered, `?v2=0` turns it
- * off, and the menu has the same switch for a phone with no address bar. See flags.js.
+ * off, and Settings (the menu on the current screens) has the same switch for a phone with no
+ * address bar. See flags.js.
  */
 function readV2() {
   let stored = null;
@@ -93,11 +94,13 @@ function paint() {
     syncing: ui.syncing,
     onTab, onStart, onFixSync, onEditHabit, onEditGoals, onOpenHabits, onLog, onSchedule, onSeasons, onHabitDetail,
     onOpenSettings, onOpenFocus, onBoardCategory, onBoardView, onSyncNow, onTravel,
+    onPauseOff: caps().settingsPages ? () => onPhoneSetting("accessibility") : null,
     onReorderMode, onReorder,
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
     v2: ui.v2, meIsTab: !!caps().meTab, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
   });
+  updateSettings();
 }
 
 /** Arrange the habit cards on Today. A view preference: nothing is written to the shared log. */
@@ -453,6 +456,8 @@ let levelAsked = false;
 let pageAsked = null;
 function openAskedPage() {
   if (!pageAsked || !ctx || onboarding || caps().headless) return;
+  // The group is in Settings now, so with that already open there is nothing more to open.
+  if (pageAsked === "group" && settingsScreen) { pageAsked = null; return; }
   if (document.querySelector(".sheet-layer")) return; // something is open; try on the next refresh
   const what = pageAsked;
   pageAsked = null;
@@ -563,22 +568,55 @@ const onRestoreHabit = guard("bring back", async (habitId, def) => {
   await refresh();
 });
 
-/** The menu: the habit list, your goals, and — inside Pause — the shell's own settings. */
-const onOpenHabits = guard("menu", async () => {
-  if (demoBlocked()) return;
-  // v2: the Group layer — the habits with their rules, the people, the retired list.
-  if (ui.v2) {
-    const { openGroupSheet } = await import("./ui/groupv2sheet.js");
-    openGroupSheet(document.body, {
-      state: ctx.state, me: ctx.me, today: ctx.today,
-      embedded: caps().embedded,
-      onEditHabit, onEditGoals, onOpenSettings, onInvite, onMergeMember, onRestoreHabit,
-      v2On: ui.v2, onToggleV2,
-      onOpenMe: caps().embedded && !caps().meTab ? () => onTab("me") : null,
-      onClosed: () => refresh(),
+/** The one Settings screen while it is open, so new values reach it: a sync, a save, the phone. */
+let settingsScreen = null;
+let settingsOpening = false;
+
+function settingsData() {
+  return {
+    state: ctx.state, me: ctx.me, today: ctx.today, caps: caps(),
+    phone: shellToday().phoneSettings, pause: shellToday().pause,
+  };
+}
+
+function updateSettings() {
+  if (settingsScreen && ctx) settingsScreen.update(settingsData());
+}
+
+/** One page of the phone's own settings, opened over this screen. */
+const onPhoneSetting = guard("phone settings", async (page) => {
+  const { openPhoneSetting } = await import("./bridge.js");
+  if (!openPhoneSetting(page)) showProblem("Couldn't open that from here. Open Goal Buddy directly.");
+});
+
+/**
+ * v2: one Settings screen for the group, this phone and the app. It opens in the demo too, where
+ * each change inside it is refused on its own, the same as anywhere else.
+ */
+async function openSettingsScreen() {
+  if (!ctx || settingsScreen || settingsOpening) return;
+  settingsOpening = true;
+  try {
+    const { openSettingsSheet } = await import("./ui/settingssheet.js");
+    settingsScreen = openSettingsSheet(document.body, {
+      data: settingsData(),
+      actions: {
+        goals: onEditGoals, editHabit: onEditHabit, invite: onInvite,
+        merge: onMergeMember, restore: onRestoreHabit,
+        travel: onTravel, seasons: onSeasons, scoring: onScoring,
+        screens: () => onToggleV2(false), me: () => onTab("me"), phone: onPhoneSetting,
+      },
+      onClosed: () => { settingsScreen = null; refresh(); },
     });
-    return;
+  } finally {
+    settingsOpening = false;
   }
+}
+
+/** The menu: the v2 Settings screen, or the current screens' habit list and goals. */
+const onOpenHabits = guard("menu", async () => {
+  if (ui.v2) { await openSettingsScreen(); return; }
+  if (demoBlocked()) return;
   const { openHabitsSheet } = await import("./ui/habitsheet.js");
   openHabitsSheet(document.body, {
     state: ctx.state,
@@ -824,13 +862,13 @@ async function onStart() {
  */
 function onFixSync(row) {
   if (row.memberId === ctx?.me && caps().embedded) {
-    openSettings();
+    onPhoneSetting("health");
     return;
   }
   const who = row.memberId === ctx?.me ? "Your" : (row.name || "Their") + "'s";
   showProblem(
     who + " phone hasn't reported this week. "
-    + "On that phone, in Goal Buddy: open the group settings and read what the delivery card says. "
+    + "On that phone, in Goal Buddy: open Settings, then Health and sync, and read what it says. "
     + "It is usually battery optimisation putting the app to sleep — on Samsung, check "
     + "Settings \u2192 Battery \u2192 Background usage limits and make sure Goal Buddy is not sleeping.",
   );
@@ -1143,8 +1181,11 @@ async function boot() {
 
   installBridge({
     onData: () => { if (!isDemo) refresh(); },
-    onReady: (setup) => { handover = setup; applyEmbedded(); announce(); },
+    // The phone announces again when one of its settings pages closes, with the new values; the
+    // demo does not repaint on that, so the open Settings screen is told directly.
+    onReady: (setup) => { handover = setup; applyEmbedded(); announce(); updateSettings(); },
     onSetBudget: (minutes) => { saveBudget(minutes).catch((err) => console.warn("[budget]", err)); },
+    onPhoneSettings: () => updateSettings(),
     onNavigate: (tab) => {
       // Not a tab: the shell is handing over a notification tap. See showLevelIfAsked.
       if (tab === "level") { levelAsked = true; showLevelIfAsked(); return; }

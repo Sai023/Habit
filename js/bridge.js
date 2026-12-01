@@ -16,6 +16,7 @@
 
 import { ingestSamples, logDiscrete, getState } from "./store.js";
 import { todayFor } from "./ingest.js";
+import { phoneRoute, readPhoneSettings } from "./settings.js";
 
 let capabilities = {
   version: 0, healthConnect: false, native: false, video: false,
@@ -36,6 +37,8 @@ let capabilities = {
   embedded: false,
   // Whether openFocusHours() goes anywhere (7.10 and later).
   focusHoursLink: false,
+  // Whether openPhoneSetting() opens one page of the phone's settings by name (7.11 and later).
+  settingsPages: false,
 };
 /**
  * What the shell said about this phone the last time it announced itself (it re-announces on every
@@ -45,9 +48,9 @@ let capabilities = {
  * Null from a shell too old to send them, which is not the same as Pause being off. phoneHistory is
  * the same kind of thing, further back: totals by hour and over the week, for the charts.
  */
-let shellNow = { pause: null, phoneToday: null, phoneHistory: null, at: 0 };
+let shellNow = { pause: null, phoneToday: null, phoneHistory: null, phoneSettings: null, at: 0 };
 
-/** The latest { pause, phoneToday, phoneHistory, at } from the shell. See shellNow. */
+/** The latest { pause, phoneToday, phoneHistory, phoneSettings, at } from the shell. See shellNow. */
 export function shellToday() {
   return shellNow;
 }
@@ -103,6 +106,7 @@ let onChange = () => {};
 let onReady = () => {};
 let onNavigate = () => {};
 let onSetBudget = () => {};
+let onSettingsFromPhone = () => {};
 
 /**
  * Run [fn] whenever the app is brought back to the front. Returns an unsubscribe.
@@ -149,14 +153,26 @@ export function shellViewportHeight() {
   return shellViewport;
 }
 
-export function installBridge({ onData, onReady: ready, onNavigate: navigate, onSetBudget: setBudget } = {}) {
+export function installBridge({ onData, onReady: ready, onNavigate: navigate, onSetBudget: setBudget, onPhoneSettings: phoneSettings } = {}) {
   if (typeof window === "undefined") return;
   onChange = onData || (() => {});
   onReady = ready || (() => {});
   onNavigate = navigate || (() => {});
   onSetBudget = setBudget || (() => {});
+  onSettingsFromPhone = phoneSettings || (() => {});
 
   window.HabitBridge = {
+    /**
+     * The phone's settings on their own (7.11): a moment after announcing, once it has worked out
+     * the status line, and when one of its settings pages closes.
+     */
+    onPhoneSettings(json) {
+      const settings = readPhoneSettings(safeParse(json));
+      if (!settings) return;
+      shellNow = { ...shellNow, phoneSettings: settings };
+      onSettingsFromPhone();
+    },
+
     /**
      * Sent once, as soon as the WebView is live. Tells us what this build of Pause supports — and,
      * when the shell has already been set up, hands over the identity it is using.
@@ -192,13 +208,15 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate, on
         // the menu and needs its own way back.
         meTab: !!info.meTab,
         focusHoursLink: !!info.focusHoursLink,
+        settingsPages: !!info.settingsPages,
         native: true,
       };
       // Not capabilities: what the phone is doing now. Read here for the same reason as above, or
       // they are dropped. See shellNow.
       shellNow = {
         pause: readPause(info.pause), phoneToday: readPhoneToday(info.phoneToday),
-        phoneHistory: readPhoneHistory(info.phoneHistory), at: Date.now(),
+        phoneHistory: readPhoneHistory(info.phoneHistory),
+        phoneSettings: readPhoneSettings(info.phoneSettings), at: Date.now(),
       };
       onReady(info.setup || null);
       onChange();
@@ -418,6 +436,17 @@ export function openFocus() {
 /** Settings at Focus hours. Only offered where caps().focusHoursLink is true. */
 export function openFocusHours() {
   return call("openFocusHours", {});
+}
+
+/**
+ * One page of the phone's own settings, opened over this screen (7.11): Slowed apps, Focus hours,
+ * Health and sync and so on. An older app opens the closest it can — see phoneRoute. False in a
+ * browser, where there is no phone to ask.
+ */
+export function openPhoneSetting(page) {
+  const route = phoneRoute(page, caps());
+  if (!route) return false;
+  return route.method === "openPhoneSetting" ? call("openPhoneSetting", { page }) : call(route.method, {});
 }
 
 /**

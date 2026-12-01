@@ -23,15 +23,28 @@ export function closeIcon() {
   return svg;
 }
 
+function backIcon() {
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [k, v] of Object.entries({ width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) {
+    svg.setAttribute(k, String(v));
+  }
+  const line = document.createElementNS(SVG, "polyline");
+  line.setAttribute("points", "15 18 9 12 15 6");
+  svg.append(line);
+  return svg;
+}
+
 /**
  * The header for a v2 layer. [onClose] is the sheet's own close, so the button, the backdrop and
  * the system Back all leave the same way. [grabber] false inside openSheet, whose panel already
- * draws the grip that drags it (styled as the v2 grabber under `.sheet.v2`).
+ * draws the grip that drags it (styled as the v2 grabber under `.sheet.v2`). [onBack] is for a
+ * page inside a layer: an arrow before the title, named [backLabel].
  */
-export function layerHeader({ title, sub = null, onClose, grabber = true }) {
+export function layerHeader({ title, sub = null, onClose, grabber = true, onBack = null, backLabel = "Back" }) {
   return [
     grabber ? el("div.v2-grabber", { "aria-hidden": "true" }) : null,
     el("div.v2-head",
+      onBack ? el("button.v2-top-back", { type: "button", "aria-label": backLabel, onclick: () => onBack() }, backIcon()) : null,
       el("div.v2-head-text",
         el("h2.v2-head-title", { text: title }),
         sub ? el("p.v2-head-sub", { text: sub }) : null,
