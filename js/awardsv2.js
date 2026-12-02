@@ -207,11 +207,12 @@ export function dueAward(major, today, seen = new Set()) {
 export const awardKey = (t) => t.at + "|" + t.last;
 
 // ============================================================================
-// The popup for a medal you have won
+// The popup for a medal
 // ============================================================================
 //
-// Tapping a medal in the case opens a layer that says what it was, when it was won, and where the run
-// stands now. Built here, pure, so what it says is tested and the layer only draws it.
+// Tapping a medal in the case opens a layer. For one you have won it says what it was, when it was won,
+// and where the run stands now; for one you have not it says what it takes and how far the run has come.
+// Built here, pure, so what it says is tested and the layer only draws it.
 //
 // What it must not say. A habit's own medals use the streak medals' four metals but never their names
 // (see the top of this file), so the popup for one is called by how long it took ("Two months"), not by
@@ -267,56 +268,101 @@ export function heldTier(major, streak) {
 }
 
 /**
- * What the popup says about a streak medal that has been won. [tier] is a majorAwards entry; [streak]
- * the run standing now. A medal held but with no crossing on record (a run older than the walk's
- * horizon) is not given an invented date.
+ * What the popup says about a streak medal. [tier] is a majorAwards entry; [streak] the run standing now.
+ *
+ * One won (or held right now) says what it was, when, and where the run stands. One not won says what it
+ * takes and how far the run has come, and only the one the run is walking towards carries the ring, as in
+ * the case. A medal held but with no crossing on record (a run older than the walk's horizon) is not given
+ * an invented date, and is not called unwon either.
  */
 export function streakDetail(tier, { streak = 0, today }) {
   const i = Math.max(0, TIERS.findIndex((t) => t.at === tier.at));
-  const [head, more] = AWARD_WORDS[tier.at] || [tier.earned + " with every habit on goal.", ""];
   const run = streak || 0;
-  const now = run >= tier.at ? "Held · day " + run
-    : run > 0 ? "Earning it again · " + run + " of " + tier.at
-    : "No run going";
-  return {
+  const won = (tier.times || 0) > 0 || (tier.crossings || []).length > 0 || run >= tier.at;
+  const base = {
     kind: "streak",
     material: STREAK_MATERIALS[i],
     emblem: "flame",
     plaque: tier.at,
     eyebrow: "Every habit on goal",
     title: tier.name,
+    foot: "Streak medals are announced to the group.",
+  };
+  if (!won) {
+    const next = TIERS.find((t) => run < t.at);
+    return {
+      ...base,
+      earned: false,
+      frac: next && next.at === tier.at ? run / tier.at : null,
+      head: "Win it with " + tier.at + " days of every habit on goal.",
+      more: "Every category, every day, in a row.",
+      facts: [
+        { label: "Won", value: "Not yet" },
+        { label: "Right now", value: run > 0 ? run + " of " + tier.at + " · " + (tier.at - run) + " to go" : "No run going" },
+      ],
+      label: tier.name + " medal, not won yet",
+    };
+  }
+  const [head, more] = AWARD_WORDS[tier.at] || [tier.earned + " with every habit on goal.", ""];
+  const now = run >= tier.at ? "Held · day " + run
+    : run > 0 ? "Earning it again · " + run + " of " + tier.at
+    : "No run going";
+  return {
+    ...base,
+    earned: true,
+    frac: null,
     head,
     more,
     facts: [
       { label: "Won", value: wonText((tier.crossings || []).map((d) => whenText(d, today))) || "With your current run" },
       { label: "Right now", value: now },
     ],
-    foot: "Streak medals are announced to the group.",
     label: tier.name + " medal",
   };
 }
 
 /**
- * What the popup says about one of a habit's four medals. [h] is a habitAwards entry, [index] which of
- * its levels (0..3), [habit] the habit itself, for the picture and its month anchor.
+ * What the popup says about one of a habit's four medals, won or not. [h] is a habitAwards entry, [index]
+ * which of its levels (0..3), [habit] the habit itself, for the picture and its month anchor.
  */
 export function habitDetail(h, index, habit, { today }) {
   const level = h.levels[index];
   const unit = runText(level.at, h.period);
-  return {
+  const run = h.streak || 0;
+  const won = (level.times || 0) > 0 || (level.crossings || []).length > 0 || run >= level.at;
+  const base = {
     kind: "habit",
     material: STREAK_MATERIALS[index],
     emblem: emblemFor(habit || h),
     plaque: null,
     eyebrow: h.name + " · medal " + (index + 1) + " of " + h.levels.length,
     title: capital(level.span) || unit,
-    head: unit + " in a row on goal for " + h.name + ".",
     more: "Rest days and travel don’t break a run.",
-    facts: [
-      { label: "Won", value: habitWon(level.crossings, h.period, habit && habit.monthStart, today) || "—" },
-      { label: "Current run", value: h.streak ? runText(h.streak, h.period) : "None going" },
-    ],
     foot: "A habit’s own medals are never announced.",
+  };
+  if (!won) {
+    const next = h.levels.findIndex((l) => run < l.at);
+    return {
+      ...base,
+      earned: false,
+      frac: next === index ? run / level.at : null,
+      head: "Win it with " + unit + " in a row on goal for " + h.name + ".",
+      facts: [
+        { label: "Won", value: "Not yet" },
+        { label: "Current run", value: run ? run + " of " + level.at + " · " + (level.at - run) + " to go" : "None going" },
+      ],
+      label: h.name + ", " + unit + " medal, not won yet",
+    };
+  }
+  return {
+    ...base,
+    earned: true,
+    frac: null,
+    head: unit + " in a row on goal for " + h.name + ".",
+    facts: [
+      { label: "Won", value: habitWon(level.crossings, h.period, habit && habit.monthStart, today) || "With your current run" },
+      { label: "Current run", value: run ? runText(run, h.period) : "None going" },
+    ],
     label: h.name + ", " + unit + " medal",
   };
 }

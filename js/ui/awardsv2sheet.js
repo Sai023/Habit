@@ -5,7 +5,7 @@
 //   openAwardMoment     a streak medal was won (the morning after the day that won it)
 //   openLevelMoment     a new level (the morning it banked)
 //
-//   openAwardDetail     a medal you have won, opened from the case: what it was, when, and how it stands
+//   openAwardDetail     a medal, opened from the case: what it was and when if you have won it, what it takes if not
 //
 // The words come from awardsv2.js and me.js (tested); the medals from medal.js.
 
@@ -33,24 +33,31 @@ export function openAwardsSheet(host, { state, me, today, onDone }) {
   const hero = heroAward(major, streak);
   const ladder = majorLadder(major, streak);
 
-  // A medal you have won can be opened; one you have not is an empty place, and stays one. What each says
-  // is awardsv2.js's (streakDetail, habitDetail); this only decides which are buttons and opens the layer.
+  // Every medal opens a layer: one you have won says what it was, one you have not says what it takes. What
+  // each says is awardsv2.js's (streakDetail, habitDetail); this only draws the buttons and opens the layer.
   const show = (detail, opener) => openAwardDetail(host, { detail, opener });
   const held = heldTier(major, streak);
-  // The medal held now is the case's focal point, and the first one anybody taps.
+  const next = major.find((t) => streak < t.at) || null;
+  // The big medal opens the one held now or, with none held, the one the bar under it is about.
+  const heroTarget = held || next;
   const heroMedal = hero.material
-    ? tiltedMedal(hero.material, { size: 150, plaque: hero.days, label: held ? "" : hero.title + " medal" }, { rx: 10, ry: -18 })
-    : el("span.medal-stage.is-flat", medal(null, { size: 150, frac: hero.progress ? hero.progress.frac : 0, label: "No medal held" }));
+    ? tiltedMedal(hero.material, { size: 150, plaque: hero.days }, { rx: 10, ry: -18 })
+    : el("span.medal-stage.is-flat", medal(null, { size: 150, frac: hero.progress ? hero.progress.frac : 0 }));
 
   sheet.paint(
     el("div.v2-awards",
-      layerHeader({ title: "Awards", sub: earned ? earned + " won · tap a medal to see what it took" : "Nothing won yet", onClose: () => sheet.close(), grabber: false }),
+      layerHeader({
+        title: "Awards",
+        sub: earned ? earned + " won · tap any medal for details" : "Nothing won yet · tap a medal to see how",
+        onClose: () => sheet.close(), grabber: false,
+      }),
 
       el("div.v2-awards-hero",
-        hero.material && held
+        heroTarget
           ? el("button.v2-award-tap", {
-            type: "button", "aria-label": hero.title + " medal, held now", "aria-haspopup": "dialog",
-            onclick: (e) => show(streakDetail(held, { streak, today }), e.currentTarget),
+            type: "button", "aria-haspopup": "dialog",
+            "aria-label": held ? hero.title + " medal, held now" : "No medal held, next is " + next.name,
+            onclick: (e) => show(streakDetail(heroTarget, { streak, today }), e.currentTarget),
           }, heroMedal)
           : heroMedal,
         el("h3.v2-awards-title", hero.title),
@@ -63,17 +70,17 @@ export function openAwardsSheet(host, { state, me, today, onDone }) {
       el("div.v2-sec-head", el("b", "Every habit on goal"), el("span", "the group sees these")),
       el("div.v2-ladder", ladder.map((c, i) => {
         const tier = major[i];
-        // One cell, drawn the same whether it can be opened or not.
-        const cell = (tag, attrs, label) => el(tag + ".v2-ladder-cell.is-" + c.kind, attrs,
-          medal(c.material, { size: 62, frac: c.frac, label }),
+        const state = !c.material ? "not won yet"
+          : c.kind === "next" ? "won before, earning it again"
+          : tier.times > 1 ? "won ×" + tier.times : "won";
+        return el("button.v2-ladder-cell.is-" + c.kind, {
+          type: "button", "aria-haspopup": "dialog",
+          "aria-label": tier.name + " medal, " + state,
+          onclick: (e) => show(streakDetail(tier, { streak, today }), e.currentTarget),
+        },
+          medal(c.material, { size: 62, frac: c.frac }),
           el("b", c.label),
           el("span", c.state));
-        if (!c.material) return cell("div", null, c.label + ": " + c.state);
-        return cell("button", {
-          type: "button", "aria-haspopup": "dialog",
-          "aria-label": tier.name + " medal, " + (c.kind === "next" ? "won before, earning it again" : tier.times > 1 ? "won ×" + tier.times : "won"),
-          onclick: (e) => show(streakDetail(tier, { streak, today }), e.currentTarget),
-        }, "");
       })),
 
       habits.length
@@ -86,17 +93,13 @@ export function openAwardsSheet(host, { state, me, today, onDone }) {
                 el("span.v2-habit-award-text", el("span", row.name), el("span.v2-habit-award-run", row.run)),
                 el("span.v2-habit-award-medals", row.cells.map((c, j) => {
                   const level = h.levels[j];
-                  const picture = (label) => medal(c.material, { size: 40, emblem: row.emblem, frac: c.frac, label });
-                  if (!c.material) {
-                    return el("span.v2-habit-medal.is-" + c.kind,
-                      picture(c.label + (c.kind === "next" ? ", " + Math.round(c.frac * 100) + "% there" : ", not won yet")));
-                  }
+                  const state = !c.material ? "not won yet" : level.times > 1 ? "won ×" + level.times : "won";
+                  const progress = c.kind === "next" ? ", " + Math.round(c.frac * 100) + "% there" + (c.material ? " again" : "") : "";
                   return el("button.v2-habit-medal.is-" + c.kind, {
                     type: "button", "aria-haspopup": "dialog",
-                    "aria-label": h.name + ", " + runText(level.at, h.period) + " medal, " + (level.times > 1 ? "won ×" + level.times : "won")
-                      + (c.kind === "next" ? ", " + Math.round(c.frac * 100) + "% there again" : ""),
+                    "aria-label": h.name + ", " + runText(level.at, h.period) + " medal, " + state + progress,
                     onclick: (e) => show(habitDetail(h, j, habit, { today }), e.currentTarget),
-                  }, picture(""));
+                  }, medal(c.material, { size: 40, emblem: row.emblem, frac: c.frac }));
                 })),
               );
             })),
@@ -113,9 +116,11 @@ export function openAwardsSheet(host, { state, me, today, onDone }) {
 let openDetail = null;
 
 /**
- * A medal you have won, opened from the case. [detail] is streakDetail's or habitDetail's. It is the
- * moment's own frame made smaller (the glow in the medal's colour, the medal posed, the same type) so a
- * medal looks the same whether it was just won or is being looked at, with what it took underneath.
+ * A medal, opened from the case. [detail] is streakDetail's or habitDetail's. It is the moment's own frame
+ * made smaller (the glow in the medal's colour, the medal posed, the same type) so a medal looks the same
+ * whether it was just won or is being looked at, with what it took underneath. One not won yet is the
+ * empty place the case draws, with the ring for how far the run has come, and a calm neutral glow: there
+ * is nothing to celebrate yet, and the metal it would be is in the title.
  * [opener] is the button that was tapped: focus goes into the popup, and comes back to it on the way out.
  */
 export function openAwardDetail(host, { detail, opener = null, onDone }) {
@@ -135,10 +140,10 @@ export function openAwardDetail(host, { detail, opener = null, onDone }) {
   // without scrolling. A medal with a plaque is taller than one without.
   const room = visibleHeight();
   const size = room >= 700 ? 132 : room >= 600 ? 116 : 104;
-  const stage = tiltedMedal(detail.material, { size, plaque: detail.plaque, emblem: detail.emblem }, { rx: -6, ry: 14, enter: true });
+  const stage = tiltedMedal(detail.earned ? detail.material : null, { size, plaque: detail.plaque, emblem: detail.emblem, frac: detail.frac }, { rx: -6, ry: 14, enter: true });
   stage.style.height = Math.round(size * (detail.plaque != null ? 1.16 : 1.04) + 8) + "px";
   sheet.paint(
-    el("div.v2-award-detail.v2-cele-frame.is-" + detail.material,
+    el("div.v2-award-detail.v2-cele-frame.is-" + (detail.earned ? detail.material : "unwon"),
       el("button.v2-close.v2-award-x", { type: "button", "aria-label": "Close", onclick: () => sheet.close() }, closeIcon()),
       el("p.v2-cele-eyebrow", detail.eyebrow),
       stage,

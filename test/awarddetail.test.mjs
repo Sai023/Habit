@@ -1,14 +1,15 @@
-// awarddetail.test.mjs — what the popup says when you tap a medal you have won.
+// awarddetail.test.mjs — what the popup says when you tap a medal, won or not.
 //
-// Asked for by Sahil: tap an achievement that is earned and a popup explains what it was. The case
-// already drew every medal, but it only ever said "won" or "won ×2", and the engine kept a COUNT of
-// crossings and nothing about when. A popup that explains an achievement has to say when it happened,
-// so the engine now keeps the days (or periods) too, and the words are built from them here, pure.
+// Asked for by Sahil: tap an achievement that is earned and a popup explains what it was; then the same
+// for the ones not earned yet. The case already drew every medal, but it only ever said "won" or "won ×2",
+// and the engine kept a COUNT of crossings and nothing about when. A popup that explains an achievement
+// has to say when it happened, so the engine now keeps the days (or periods) too, and the words are built
+// from them here, pure. A medal not won says what it takes and how far the run has come instead.
 //
 // The care is in what it must not say. A habit's own medals use the streak medals' four metals but
 // never their names ("Gold" means fifty days of EVERYTHING, and must not also mean sixty days of
-// steps), they are never announced to the group, and a streak medal that is not held now must not be
-// described as if it were.
+// steps), they are never announced to the group, a streak medal that is not held now must not be
+// described as if it were, and one the run already holds must never be called unwon.
 
 import assert from "node:assert/strict";
 import { replay, addDays, periodKey } from "../js/habits.js";
@@ -152,7 +153,7 @@ const TIER = (at, name, crossings) => ({ at, name, times: crossings.length, last
 test("a streak medal says what it was, when it was won, and that it is held", () => {
   const d = streakDetail(TIER(20, "Silver", ["2026-11-20"]), { streak: 31, today: "2026-12-02" });
   assert.deepEqual(d, {
-    kind: "streak", material: "silver", emblem: "flame", plaque: 20,
+    kind: "streak", earned: true, material: "silver", emblem: "flame", plaque: 20, frac: null,
     eyebrow: "Every habit on goal",
     title: "Silver",
     head: "Twenty days with every habit on goal.",
@@ -228,7 +229,7 @@ const habit = (over = {}) => ({
 test("a habit's medal says which habit, which of its four, and what it took", () => {
   const d = habitDetail(habit(), 1, { habitId: "steps", metric: METRIC.STEPS }, { today: "2026-12-02" });
   assert.deepEqual(d, {
-    kind: "habit", material: "silver", emblem: "steps", plaque: null,
+    kind: "habit", earned: true, material: "silver", emblem: "steps", plaque: null, frac: null,
     eyebrow: "Steps · medal 2 of 4",
     title: "A month",
     head: "30 days in a row on goal for Steps.",
@@ -239,17 +240,24 @@ test("a habit's medal says which habit, which of its four, and what it took", ()
   });
 });
 
-test("a habit's medal never takes a streak medal's name, in any word on it", () => {
-  for (const period of [PERIOD.DAY, PERIOD.WEEK, PERIOD.MONTH]) {
-    const spans = { day: [14, 30, 60, 120], week: [4, 12, 26, 52], month: [3, 6, 12, 24] }[period];
-    const h = habit({
-      period,
-      levels: spans.map((n, i) => ({ at: n, level: i + 1, span: ["a fortnight", "a month", "two months", "four months"][i], times: 1, crossings: [period === PERIOD.WEEK ? periodKey("2026-10-14", PERIOD.WEEK) : period === PERIOD.MONTH ? "2026-10" : "2026-10-14"] })),
-    });
-    for (let i = 0; i < 4; i += 1) {
-      const d = habitDetail(h, i, { habitId: "steps", metric: METRIC.STEPS }, { today: "2026-12-02" });
-      for (const s of strings(d)) assert.doesNotMatch(s, /bronze|silver|gold|diamond|prism|slate/i, period + " level " + (i + 1) + ": " + s);
-      assert.equal(d.material, STREAK_MATERIALS[i], "the metal is the picture, not the name");
+/** A habit in [period] whose four medals are all won, or none, with a short run that has reached none of them. */
+function habitIn(period, won) {
+  const at = { day: [14, 30, 60, 120], week: [4, 12, 26, 52], month: [3, 6, 12, 24] }[period];
+  const span = ["a fortnight", "a month", "two months", "four months"];
+  const key = period === PERIOD.WEEK ? periodKey("2026-10-14", PERIOD.WEEK) : period === PERIOD.MONTH ? "2026-10" : "2026-10-14";
+  return habit({ period, streak: 2, levels: at.map((n, i) => ({ at: n, level: i + 1, span: span[i], times: won ? 1 : 0, crossings: won ? [key] : [] })) });
+}
+
+test("a habit's medal never takes a streak medal's name, in any word on it, won or not", () => {
+  for (const won of [true, false]) {
+    for (const period of [PERIOD.DAY, PERIOD.WEEK, PERIOD.MONTH]) {
+      const h = habitIn(period, won);
+      for (let i = 0; i < 4; i += 1) {
+        const d = habitDetail(h, i, { habitId: "steps", metric: METRIC.STEPS }, { today: "2026-12-02" });
+        assert.equal(d.earned, won);
+        for (const s of strings(d)) assert.doesNotMatch(s, /bronze|silver|gold|diamond|prism|slate/i, period + " level " + (i + 1) + ": " + s);
+        assert.equal(d.material, STREAK_MATERIALS[i], "the metal is the picture, not the name");
+      }
     }
   }
 });
@@ -322,17 +330,122 @@ test("a habit named at length does not break the popup's first line", () => {
   assert.equal(d.head, "14 days in a row on goal for " + long + ".");
 });
 
+// ---- a medal not won yet: what it takes, and how far you are ----
+
+test("a streak medal not won yet says what it takes and how far the run has come", () => {
+  const d = streakDetail(TIER(50, "Gold", []), { streak: 31, today: "2026-12-02" });
+  assert.deepEqual(d, {
+    kind: "streak", earned: false, material: "gold", emblem: "flame", plaque: 50, frac: 31 / 50,
+    eyebrow: "Every habit on goal",
+    title: "Gold",
+    head: "Win it with 50 days of every habit on goal.",
+    more: "Every category, every day, in a row.",
+    facts: [{ label: "Won", value: "Not yet" }, { label: "Right now", value: "31 of 50 · 19 to go" }],
+    foot: "Streak medals are announced to the group.",
+    label: "Gold medal, not won yet",
+  });
+});
+
+test("each of the four says its own number, and the distance to it", () => {
+  for (const [n, name, material] of [[7, "Bronze", "bronze"], [20, "Silver", "silver"], [50, "Gold", "gold"], [100, "Diamond", "diamond"]]) {
+    const d = streakDetail(TIER(n, name, []), { streak: 3, today: "2026-12-02" });
+    assert.equal(d.earned, false, name);
+    assert.equal(d.material, material);
+    assert.equal(d.plaque, n);
+    assert.equal(d.head, "Win it with " + n + " days of every habit on goal.");
+    assert.equal(d.facts[0].value, "Not yet");
+    assert.equal(d.facts[1].value, "3 of " + n + " · " + (n - 3) + " to go");
+    assert.equal(d.label, name + " medal, not won yet");
+  }
+});
+
+test("only the medal the run is walking towards wears the ring", () => {
+  const frac = (n, name, streak) => streakDetail(TIER(n, name, []), { streak, today: "2026-12-02" }).frac;
+  assert.equal(frac(50, "Gold", 31), 31 / 50, "the next one");
+  assert.equal(frac(100, "Diamond", 31), null, "one further on has none");
+  assert.equal(frac(7, "Bronze", 4), 4 / 7);
+  assert.equal(frac(7, "Bronze", 0), 0, "with no run the next still has its empty ring");
+  assert.equal(frac(20, "Silver", 0), null);
+});
+
+test("with no run going it says so, rather than 0 of something", () => {
+  for (const streak of [0, undefined, null]) {
+    const d = streakDetail(TIER(7, "Bronze", []), { streak, today: "2026-12-02" });
+    assert.equal(d.facts[1].value, "No run going");
+  }
+});
+
+test("a medal that was won, or that the run already holds, is never described as unwon", () => {
+  assert.equal(streakDetail(TIER(7, "Bronze", ["2026-10-03"]), { streak: 0, today: "2026-12-02" }).earned, true, "won before");
+  assert.equal(streakDetail(TIER(50, "Gold", []), { streak: 61, today: "2026-12-02" }).earned, true, "held, with no crossing on record");
+  assert.equal(streakDetail(TIER(50, "Gold", []), { streak: 49, today: "2026-12-02" }).earned, false, "a day short");
+});
+
+test("a habit's medal not won yet says what it takes, in its own unit, and how far the run is", () => {
+  const d = habitDetail(habit(), 2, { habitId: "steps", metric: METRIC.STEPS }, { today: "2026-12-02" });
+  assert.deepEqual(d, {
+    kind: "habit", earned: false, material: "gold", emblem: "steps", plaque: null, frac: 56 / 60,
+    eyebrow: "Steps · medal 3 of 4",
+    title: "Two months",
+    head: "Win it with 60 days in a row on goal for Steps.",
+    more: "Rest days and travel don’t break a run.",
+    facts: [{ label: "Won", value: "Not yet" }, { label: "Current run", value: "56 of 60 · 4 to go" }],
+    foot: "A habit’s own medals are never announced.",
+    label: "Steps, 60 days medal, not won yet",
+  });
+});
+
+test("only a habit's next medal wears the ring, and a habit with no run says so", () => {
+  const h = habit();
+  assert.equal(habitDetail(h, 2, { metric: METRIC.STEPS }, { today: "2026-12-02" }).frac, 56 / 60);
+  assert.equal(habitDetail(h, 3, { metric: METRIC.STEPS }, { today: "2026-12-02" }).frac, null);
+  const none = habitIn(PERIOD.DAY, false);
+  none.streak = 0;
+  const d = habitDetail(none, 0, { metric: METRIC.STEPS }, { today: "2026-12-02" });
+  assert.equal(d.facts[1].value, "None going");
+  assert.equal(d.frac, 0, "the next one still has its empty ring");
+  assert.equal(habitDetail(none, 1, { metric: METRIC.STEPS }, { today: "2026-12-02" }).frac, null);
+});
+
+test("an unwon weekly or monthly medal counts in that unit", () => {
+  const weekly = habitIn(PERIOD.WEEK, false);
+  weekly.name = "Workouts";
+  weekly.streak = 3;
+  const a = habitDetail(weekly, 0, { metric: METRIC.SESSIONS }, { today: "2026-12-02" });
+  assert.equal(a.head, "Win it with 4 weeks in a row on goal for Workouts.");
+  assert.equal(a.facts[1].value, "3 of 4 · 1 to go");
+  assert.equal(a.label, "Workouts, 4 weeks medal, not won yet");
+  const monthly = habitIn(PERIOD.MONTH, false);
+  monthly.name = "Savings";
+  monthly.streak = 1;
+  const b = habitDetail(monthly, 0, { metric: METRIC.AMOUNT }, { today: "2026-12-02" });
+  assert.equal(b.head, "Win it with 3 months in a row on goal for Savings.");
+  assert.equal(b.facts[1].value, "1 of 3 · 2 to go");
+});
+
+test("a habit's medal already reached, with no crossing on record, is not called unwon or given a date", () => {
+  const h = habit({ streak: 70 });
+  h.levels[2].crossings = [];
+  h.levels[2].times = 0;
+  const d = habitDetail(h, 2, { metric: METRIC.STEPS }, { today: "2026-12-02" });
+  assert.equal(d.earned, true);
+  assert.equal(d.facts[0].value, "With your current run");
+});
+
 // ---- how much it says ----
 
 test("every popup says little: a short title, one sentence each, short facts", () => {
   const all = [];
-  for (const [n, name] of [[7, "Bronze"], [20, "Silver"], [50, "Gold"], [100, "Diamond"]]) {
-    all.push(streakDetail(TIER(n, name, ["2026-09-07", "2026-10-03"]), { streak: 4, today: "2026-12-02" }));
+  for (const crossings of [["2026-09-07", "2026-10-03"], []]) {
+    for (const [n, name] of [[7, "Bronze"], [20, "Silver"], [50, "Gold"], [100, "Diamond"]]) {
+      all.push(streakDetail(TIER(n, name, crossings), { streak: 4, today: "2026-12-02" }));
+    }
   }
-  for (const period of [PERIOD.DAY, PERIOD.WEEK, PERIOD.MONTH]) {
-    const steps = { day: [14, 30, 60, 120], week: [4, 12, 26, 52], month: [3, 6, 12, 24] }[period];
-    const h = habit({ period, levels: steps.map((n, i) => ({ at: n, level: i + 1, span: ["a fortnight", "a month", "two months", "four months"][i], times: 1, crossings: [period === PERIOD.WEEK ? periodKey("2026-10-14", PERIOD.WEEK) : period === PERIOD.MONTH ? "2026-10" : "2026-10-14"] })) });
-    for (let i = 0; i < 4; i += 1) all.push(habitDetail(h, i, { metric: METRIC.STEPS }, { today: "2026-12-02" }));
+  for (const won of [true, false]) {
+    for (const period of [PERIOD.DAY, PERIOD.WEEK, PERIOD.MONTH]) {
+      const h = habitIn(period, won);
+      for (let i = 0; i < 4; i += 1) all.push(habitDetail(h, i, { metric: METRIC.STEPS }, { today: "2026-12-02" }));
+    }
   }
   for (const d of all) {
     assert.ok(words(d.title) <= 3, "title: " + d.title);
@@ -362,4 +475,4 @@ if (failures.length) {
   for (const f of failures) console.error("✗ " + f.name + "\n  " + (f.err && f.err.stack ? f.err.stack : f.err));
   process.exit(1);
 }
-console.log("✓ award popup (what a won medal says, and when): " + passed + " tests passed");
+console.log("✓ award popup (what a medal says: when it was won, or what it takes): " + passed + " tests passed");

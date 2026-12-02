@@ -1,10 +1,11 @@
 // awarddetail.spec.mjs — tap a medal you have won and a popup says what it was.
 //
 // Asked for by Sahil: on the awards screen, an earned achievement opens a popup that explains what it was,
-// and it has to look professional. The words are tested in test/awarddetail.test.mjs; this is the part
-// only a browser can show: that the right medals are the ones that can be tapped, that the popup closes
-// every way a sheet closes, that it fits a phone with its button uncovered, and that it is a dialog a
-// keyboard and a screen reader can use.
+// and it has to look professional; then the same for the ones not won yet, which say what they take. The
+// words are tested in test/awarddetail.test.mjs; this is the part only a browser can show: that every medal
+// can be tapped and says the right thing for where it stands, that the popup closes every way a sheet
+// closes, that it fits a phone with its button uncovered, and that it is a dialog a keyboard and a screen
+// reader can use.
 
 import { test, expect } from "@playwright/test";
 
@@ -91,35 +92,36 @@ const near = (a, b, tolerance = 10) => a.every((v, i) => Math.abs(v - b[i]) <= t
 
 // ---- which medals can be tapped ----
 
-test("only the medals you have won can be tapped", async ({ page }) => {
+test("every medal in the case can be tapped, won or not", async ({ page }) => {
   await openDemoCase(page);
-  const odd = await page.evaluate(() => {
-    const won = (el) => !el.querySelector(".medal.is-socket");
-    const cells = [...document.querySelectorAll(".sheet-layer .v2-ladder-cell, .sheet-layer .v2-habit-medal")];
-    return cells.filter((el) => (el.tagName === "BUTTON") !== won(el)).map((el) => el.className + " " + el.tagName);
-  });
-  expect(odd, "a won medal is a button, and a locked one or an empty socket is not").toEqual([]);
-  // The demo has won plenty, and has locked ones too, so this is checking something.
-  expect(await page.locator(".sheet-layer button.v2-ladder-cell").count()).toBeGreaterThan(0);
+  const notButtons = await page.evaluate(() => [...document.querySelectorAll(
+    ".sheet-layer .v2-awards-hero .medal-stage, .sheet-layer .v2-ladder-cell, .sheet-layer .v2-habit-medal")]
+    .filter((el) => !(el.tagName === "BUTTON" || el.closest("button"))).map((el) => el.className));
+  expect(notButtons, "the big medal, every cell of the ladder and every habit medal is a button").toEqual([]);
+  // The demo has locked ones and empty places too, so this is checking something.
   expect(await page.locator(".sheet-layer .v2-ladder-cell.is-locked").count()).toBeGreaterThan(0);
-  expect(await page.locator(".sheet-layer button.v2-habit-medal").count()).toBeGreaterThan(5);
+  expect(await page.locator(".sheet-layer .v2-habit-medal.is-locked").count()).toBeGreaterThan(0);
+  expect(await page.locator(".sheet-layer .v2-awards-hero .medal.is-socket").count(), "with no medal held the big one is an empty place").toBe(1);
 });
 
-test("tapping one that is locked does nothing", async ({ page }) => {
+test("the header says medals can be tapped, with something won or nothing", async ({ page }) => {
   await openDemoCase(page);
-  await page.locator(".sheet-layer .v2-ladder-cell.is-locked").first().click();
-  await page.locator(".sheet-layer .v2-habit-medal.is-locked").first().click({ force: true });
-  await page.waitForTimeout(400);
-  await expect(popup(page)).toHaveCount(0);
-});
-
-test("the header says medals can be tapped, once there is one to tap", async ({ page }) => {
-  await openDemoCase(page);
-  await expect(page.locator(".sheet-layer .v2-head-sub")).toContainText(/won · tap/);
+  await expect(page.locator(".sheet-layer .v2-head-sub")).toHaveText(/^\d+ won · tap any medal for details$/);
   await page.keyboard.press("Escape");
   await openWorldCase(page, 0);
-  await expect(page.locator(".sheet-layer .v2-head-sub").last()).toHaveText("Nothing won yet");
-  expect(await page.locator(".sheet-layer button.v2-ladder-cell, .sheet-layer button.v2-habit-medal").count()).toBe(0);
+  await expect(page.locator(".sheet-layer .v2-head-sub").last()).toHaveText("Nothing won yet · tap a medal to see how");
+});
+
+test("with nothing won every medal can still be tapped, and the big empty one opens the next", async ({ page }) => {
+  await openWorldCase(page, 0);
+  expect(await page.locator(".sheet-layer button.v2-ladder-cell").count()).toBe(4);
+  await page.getByRole("button", { name: /^No medal held/ }).click();
+  const d = popup(page);
+  await expect(d).toBeVisible();
+  await stable(d.locator(".v2-award-detail"));
+  await expect(d.locator(".v2-cele-title")).toHaveText("Bronze");
+  await expect(d.locator(".v2-cele-head")).toHaveText("Win it with 7 days of every habit on goal.");
+  await expect(d.locator(".v2-kv").nth(1)).toHaveText(/Right now\s*No run going/);
 });
 
 // ---- what the popup says ----
@@ -180,11 +182,61 @@ test("the medal you hold now opens too, and says it is held", async ({ page }) =
   await expect(d.locator(".v2-kv").nth(1)).toHaveText(/Right now\s*Held · day 31/);
 });
 
-test("every medal the demo has won opens a popup with real words in it", async ({ page }) => {
+// ---- a medal you have not won ----
+
+test("a medal you have not won says what it takes and how far your run has come", async ({ page }) => {
+  await openWorldCase(page, 31);                      // Silver held, Gold is the next one
+  await page.getByRole("button", { name: /^Gold medal, not won yet/ }).click();
+  const d = popup(page);
+  await expect(d).toBeVisible();
+  await expect(d).toHaveAccessibleName("Gold medal, not won yet");
+  await stable(d.locator(".v2-award-detail"));
+  await expect(d.locator(".v2-cele-eyebrow")).toHaveText("Every habit on goal");
+  await expect(d.locator(".v2-cele-title")).toHaveText("Gold");
+  await expect(d.locator(".v2-cele-head")).toHaveText("Win it with 50 days of every habit on goal.");
+  await expect(d.locator(".v2-cele-more")).toHaveText("Every category, every day, in a row.");
+  await expect(d.locator(".v2-kv").nth(0)).toHaveText(/Won\s*Not yet/);
+  await expect(d.locator(".v2-kv").nth(1)).toHaveText(/Right now\s*31 of 50 · 19 to go/);
+  await expect(d.locator(".v2-award-foot")).toHaveText("Streak medals are announced to the group.");
+  // It is the empty place, not the medal, and the frame is calm: there is nothing to celebrate yet.
+  await expect(d.locator(".medal.is-socket")).toHaveCount(1);
+  await expect(d.locator(".medal.is-gold")).toHaveCount(0);
+  await expect(d.locator(".v2-award-detail")).toHaveClass(/is-unwon/);
+  // The one the run is walking towards carries the ring for how far it has got.
+  expect(await d.locator(".medal path[stroke-width='3.4']").count()).toBeGreaterThan(0);
+});
+
+test("one further on says the same, without a ring yet", async ({ page }) => {
+  await openWorldCase(page, 31);
+  await page.getByRole("button", { name: /^Diamond medal, not won yet/ }).click();
+  const d = popup(page);
+  await expect(d.locator(".v2-cele-title")).toHaveText("Diamond");
+  await expect(d.locator(".v2-kv").nth(1)).toHaveText(/Right now\s*31 of 100 · 69 to go/);
+  expect(await d.locator(".medal path[stroke-width='3.4']").count()).toBe(0);
+});
+
+test("one of a habit's medals not won yet is called by how long it will take, never by a metal", async ({ page }) => {
   await openDemoCase(page);
-  const buttons = page.locator(".sheet-layer button.v2-ladder-cell, .sheet-layer button.v2-habit-medal");
+  await page.getByRole("button", { name: /^Steps, 120 days medal, not won yet/ }).click();
+  const d = popup(page);
+  await expect(d).toBeVisible();
+  await stable(d.locator(".v2-award-detail"));
+  await expect(d).toHaveAccessibleName("Steps, 120 days medal, not won yet");
+  await expect(d.locator(".v2-cele-eyebrow")).toHaveText("Steps · medal 4 of 4");
+  await expect(d.locator(".v2-cele-title")).toHaveText("Four months");
+  await expect(d.locator(".v2-cele-head")).toHaveText("Win it with 120 days in a row on goal for Steps.");
+  await expect(d.locator(".v2-kv").nth(0)).toHaveText(/Won\s*Not yet/);
+  await expect(d.locator(".v2-kv").nth(1)).toHaveText(/Current run\s*\d+ of 120 · \d+ to go/);
+  await expect(d.locator(".v2-award-foot")).toHaveText("A habit’s own medals are never announced.");
+  expect(await d.innerText()).not.toMatch(/bronze|silver|gold|diamond/i);
+  await expect(d.locator(".medal.is-socket")).toHaveCount(1);
+});
+
+test("every medal in the demo opens a popup with real words in it, won or not", async ({ page }) => {
+  await openDemoCase(page);
+  const buttons = page.locator(".sheet-layer button.v2-award-tap, .sheet-layer button.v2-ladder-cell, .sheet-layer button.v2-habit-medal");
   const n = await buttons.count();
-  expect(n).toBeGreaterThan(8);
+  expect(n, "the big medal, four on the ladder, four for each of six habits").toBeGreaterThan(25);
   for (let i = 0; i < n; i += 1) {
     const button = buttons.nth(i);
     const name = await button.getAttribute("aria-label");
@@ -263,32 +315,34 @@ test("it works from the keyboard: Enter opens it, focus goes in, Escape closes i
 // ---- on a phone ----
 
 for (const [width, height] of PHONES) {
-  test(`on a ${width}x${height} page it fits, with its button whole and nothing sideways`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openWorldCase(page, 61);
-    await page.evaluate((h) => {
-      window.HabitBridge.onBridgeReady(JSON.stringify({ embedded: true, meTab: true, settingsPages: true }));
-      window.onShellViewport(h);
-    }, height);
-    await page.getByRole("button", { name: /^Gold medal, held/ }).first().click();
-    const d = popup(page);
-    await expect(d).toBeVisible();
-    const button = d.getByRole("button", { name: "Done" });
-    await stable(button);
-    await page.evaluate(() => { const p = document.querySelector("[role='dialog']"); p.scrollTop = p.scrollHeight; });
-    await page.waitForTimeout(300);
-    await stable(button);
+  for (const [what, pick] of [["a medal won", /^Gold medal, held/], ["a medal not won yet", /^Diamond medal, not won yet/]]) {
+    test(`on a ${width}x${height} page ${what} fits, with its button whole and nothing sideways`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWorldCase(page, 61);
+      await page.evaluate((h) => {
+        window.HabitBridge.onBridgeReady(JSON.stringify({ embedded: true, meTab: true, settingsPages: true }));
+        window.onShellViewport(h);
+      }, height);
+      await page.getByRole("button", { name: pick }).first().click();
+      const d = popup(page);
+      await expect(d).toBeVisible();
+      const button = d.getByRole("button", { name: "Done" });
+      await stable(button);
+      await page.evaluate(() => { const p = document.querySelector("[role='dialog']"); p.scrollTop = p.scrollHeight; });
+      await page.waitForTimeout(300);
+      await stable(button);
 
-    const over = await d.evaluate((p) => Math.max(0, p.scrollWidth - p.clientWidth));
-    expect(over, "nothing runs off the side").toBe(0);
+      const over = await d.evaluate((p) => Math.max(0, p.scrollWidth - p.clientWidth));
+      expect(over, "nothing runs off the side").toBe(0);
 
-    const own = await button.evaluate((b) => getComputedStyle(b).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
-    const box = await button.boundingBox();
-    expect(box.y + box.height, "the button is above the foot of the page").toBeLessThanOrEqual(height + 1);
-    const x = box.x + box.width * 0.18;
-    const top = await pixel(page, x, box.y + box.height * 0.14);
-    const bottom = await pixel(page, x, box.y + box.height * 0.86);
-    expect(near(top, own), `top of the button is ${top}, its colour is ${own}`).toBe(true);
-    expect(near(bottom, own), `bottom of the button is ${bottom}, its colour is ${own}`).toBe(true);
-  });
+      const own = await button.evaluate((b) => getComputedStyle(b).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
+      const box = await button.boundingBox();
+      expect(box.y + box.height, "the button is above the foot of the page").toBeLessThanOrEqual(height + 1);
+      const x = box.x + box.width * 0.18;
+      const top = await pixel(page, x, box.y + box.height * 0.14);
+      const bottom = await pixel(page, x, box.y + box.height * 0.86);
+      expect(near(top, own), `top of the button is ${top}, its colour is ${own}`).toBe(true);
+      expect(near(bottom, own), `bottom of the button is ${bottom}, its colour is ${own}`).toBe(true);
+    });
+  }
 }

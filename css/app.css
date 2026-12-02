@@ -564,6 +564,8 @@ button.v2-habit-medal { padding: 2px; margin: -2px; border-radius: 12px; }
 .v2-cele-frame.is-gold { --glow: 240, 180, 41; }
 .v2-cele-frame.is-diamond { --glow: 62, 224, 196; }
 .v2-cele-frame.is-prism { --glow: 177, 140, 255; }
+/* A medal not won yet: the neutral the empty places are drawn in, so nothing glows as if it were earned. */
+.v2-cele-frame.is-unwon { --glow: 107, 120, 168; }
 .v2-cele-eyebrow { margin: 0; font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-soft); }
 .v2-cele-frame .medal-stage { height: clamp(212px, calc(var(--shell-vh, 100vh) * 0.33), 290px); margin-top: 6px; }
 .v2-cele-title { margin: 6px 0 0; font-size: var(--fs-display); font-weight: 800; line-height: 34px; }
