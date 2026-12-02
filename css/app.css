@@ -2449,9 +2449,13 @@ button.card-open:active { transform: scale(0.99); }
 
    The grain toggle on the left, the dates on the right with the paging arrows either side. The
    dates are a button: tapping them drops the range chips underneath, so the filter lives on the
-   thing it filters rather than in a row of its own. */
+   thing it filters rather than in a row of its own.
+
+   The two do not fit side by side on a phone: the new screens' larger toggle and the dates run to
+   about 430px, and a row that could not wrap pushed the next-page arrow off the screen and let the
+   sheet pan sideways. So the row wraps, and the dates, alone on a line, stay at the right. */
 .hd-controls {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   margin: 0 0 10px;
 }
 .hd-seg {
@@ -2466,7 +2470,7 @@ button.card-open:active { transform: scale(0.99); }
 .hd-seg-btn.on { background: var(--teal); color: #00201B; }
 /* A habit with one grain gets the word, not a toggle with one button in it. */
 .hd-seg-only { font-size: var(--fs-micro); font-weight: 700; color: var(--dim); padding-left: 2px; }
-.hd-range { display: flex; align-items: center; gap: 2px; }
+.hd-range { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .hd-page {
   width: 28px; height: 28px; border: 0; border-radius: 999px;
   background: none; color: var(--dim); cursor: pointer;
