@@ -813,14 +813,23 @@
 .inv-v2 .codebox-note { margin: 12px 0 0; }
 .inv-v2 p.codebox-note { padding: 10px 14px; border-radius: var(--r); background: rgba(240, 180, 41, 0.10); box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.45); color: var(--text); }
 .inv-v2 .codebox .codebox-note { margin: 6px 0 0; }
-.v2g.scoring .sec-title { margin: 22px 0 6px; }
-.v2g .scoring-line { line-height: 20px; }
-.v2g .scoring-split { margin-top: 12px; }
-.v2g .scoring-keys { margin-top: 10px; }
-.v2g .scoring-key { font-size: var(--fs-small); }
-.v2g .scoring-now { margin-top: 12px; padding: 12px 14px; border-left: 0; border-radius: var(--r); }
-.v2g .scoring-defs { margin-top: 12px; }
-.v2g .scoring-defs dt { color: var(--text); }
+/* How scoring works, on the new screens. The hundred is drawn the way the dial draws it, a slice in each
+   habit's own colour, so the page that explains the dial looks like the dial. Existing tokens only. */
+.v2-scoring-claim { margin: 2px 0 0; font-size: var(--fs-title); line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
+.v2-scoring-note { margin: 4px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); text-wrap: balance; }
+.v2-scoring-bar { display: flex; gap: 2px; height: 10px; margin: 16px 0 0; border-radius: 999px; overflow: hidden; }
+.v2-scoring-seg { display: block; min-width: 3px; background: var(--c, var(--chart-neutral)); }
+.v2-scoring-cats { display: flex; flex-direction: column; margin: 6px 0 0; border-bottom: 1px solid var(--line); }
+.v2-scoring-cat { padding: 11px 0; border-bottom: 1px solid var(--line); }
+.v2-scoring-cat:last-child { border-bottom: 0; }
+.v2-scoring-cat-head { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-body); line-height: 22px; }
+.v2-scoring-cat-head b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.v2-scoring-habits { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; font-size: var(--fs-small); line-height: 20px; color: var(--dim); }
+.v2-scoring-habit { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.v2-scoring-today { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r); background: var(--surface-hi); font-size: var(--fs-small); line-height: 19px; }
+.v2-scoring-today b { font-weight: 700; }
+.v2-scoring .v2-sec-head { margin: 20px 0 6px; }
+.v2-scoring-text { margin: 0; font-size: var(--fs-small); line-height: 19px; color: var(--dim); }
 .sheet.v2 .v2g.scoring > .tap { margin-top: 24px; flex-shrink: 0; }
 .sn-v2 .season-rule { margin-top: 18px; padding: 14px 16px; border: 0; border-radius: var(--r); background: var(--surface-hi); }
 .sn-v2 .season-list { margin-top: 12px; }
@@ -1136,15 +1145,6 @@ body.is-reordering-now { user-select: none; -webkit-user-select: none; }
   background: var(--surface-hi); border-radius: var(--r-sm);
   border-left: 2px solid var(--teal-dim);
   font-size: var(--fs-small); color: var(--text); line-height: 1.5;
-}
-
-.scoring-defs { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
-.scoring-defs dt {
-  font-size: var(--fs-small); font-weight: 700; color: var(--teal);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.scoring-defs dd {
-  margin: 0; font-size: var(--fs-small); color: var(--dim); line-height: 1.5;
 }
 
 /* The headings carry the structure on this screen, so they get air rather than rules — six short

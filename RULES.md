@@ -227,6 +227,8 @@ on the wrong one.
 | A scrolling sheet's "more below" fade shows only while real content is below the fold (more than its own bottom padding), so it is never over the last control, at rest or at the end of the scroll | `js/ui/sheetfade.js` — `moreBelow`; `js/ui/sheet.js` — `markScrollable`; `css/app.css` — `.sheet.has-more::after` | `test/sheetfade.test.mjs`, `e2e/sheetfade.spec.mjs` |
 | A celebration's medal and gaps give way to the page's height, so its button is on screen on a small phone | `css/app.css` — `.v2-cele-*` (`--shell-vh`) | `e2e/sheetfade.spec.mjs` |
 | Nothing on a habit's page is wider than the page: the grain toggle and the date range wrap | `css/app.css` — `.hd-controls` | `e2e/fit.spec.mjs` |
+| "How scoring works" is short and plain: a word budget on the page, each section and each sentence, no builders' words ("currency", "pot", "judged", "pace"), rules without their reasons, and every number taken from the engine (weights, bonus cap, taper limit, season month) | `js/scoringv2.js` — `scoringWords`, `todayLine`; `js/ui/scoringsheet.js` | `test/scoringv2.test.mjs`, `e2e/scoring.spec.mjs` |
+| On the new screens the page draws the day the way the dial does: a bar slice and a dot in each habit's own colour, in the dial's order, never the four category colours; the whole answer (claim, split, every category) is on the first screen | `js/scoringv2.js` — `barParts`, `legendRows`; `js/ui/scoringsheet.js`; `css/app.css` — `.v2-scoring-*` | `test/scoringv2.test.mjs`, `e2e/scoring.spec.mjs` |
 
 ## The seam between the two halves
 
