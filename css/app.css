@@ -540,9 +540,14 @@
 .v2-kv b { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .v2-rules { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-small); line-height: 19px; color: var(--dim); }
 
-/* ---- The two moments: a medal won, a level reached ---- */
-.sheet.v2.v2-cele { min-height: min(100%, 760px); padding-top: 10px; background: var(--bg); overflow-x: hidden; }
-.v2-cele-frame { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 0 4px; --glow: 240, 180, 41; }
+/* ---- The two moments: a medal won, a level reached ----
+
+   Sized to the page they are on. The medal's stage and the gaps around it give way as the page gets
+   shorter, so the button, which is what the screen is for, stays on screen on a small phone instead of
+   sitting a few pixels below the fold. On a page this tall (about 800px) it is the size it always was.
+   --shell-vh is the height the app says the page really is, where the app says; 100vh otherwise. */
+.sheet.v2.v2-cele { min-height: min(100%, 760px); padding-top: 10px; background: var(--bg); --sheet-ground: var(--bg); overflow-x: hidden; }
+.v2-cele-frame { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(12px, calc(var(--shell-vh, 100vh) * 0.04), 34px) 0 4px; --glow: 240, 180, 41; }
 .v2-cele-frame > * { position: relative; }
 .v2-cele-frame::before { content: ""; position: absolute; left: 50%; top: 20px; width: 520px; height: 520px; margin-left: -260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--glow), 0.3), rgba(var(--glow), 0)); pointer-events: none; }
 .v2-cele-frame.is-slate { --glow: 167, 177, 198; }
@@ -552,13 +557,13 @@
 .v2-cele-frame.is-diamond { --glow: 62, 224, 196; }
 .v2-cele-frame.is-prism { --glow: 177, 140, 255; }
 .v2-cele-eyebrow { margin: 0; font-size: var(--fs-micro); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-soft); }
-.v2-cele-frame .medal-stage { height: 290px; margin-top: 6px; }
+.v2-cele-frame .medal-stage { height: clamp(212px, calc(var(--shell-vh, 100vh) * 0.33), 290px); margin-top: 6px; }
 .v2-cele-title { margin: 6px 0 0; font-size: var(--fs-display); font-weight: 800; line-height: 34px; }
 .v2-cele-head { margin: 8px 0 0; font-size: var(--fs-head); font-weight: 700; line-height: 23px; max-width: 320px; }
 .v2-cele-more { margin: 6px 0 0; font-size: var(--fs-body); line-height: 21px; color: var(--dim); max-width: 320px; }
 .v2-cele-told { margin: 16px 0 0; font-size: var(--fs-small); color: var(--dim); }
-.v2-cele-frame .v2-crests { width: 100%; margin-top: 26px; }
-.v2-cele-actions { width: 100%; margin-top: 30px; display: flex; flex-direction: column; align-items: stretch; }
+.v2-cele-frame .v2-crests { width: 100%; margin-top: clamp(12px, calc(var(--shell-vh, 100vh) * 0.032), 26px); }
+.v2-cele-actions { width: 100%; margin-top: clamp(16px, calc(var(--shell-vh, 100vh) * 0.04), 30px); display: flex; flex-direction: column; align-items: stretch; }
 .sheet.v2 .v2-cele-actions .v2-cta { margin-top: 0; }
 .v2-cele-actions .v2-link { color: var(--dim); }
 
@@ -2783,8 +2788,14 @@ button.card-open:active { transform: scale(0.99); }
 
    The sheet caps at 88vh and this is the one screen that reliably overflows it, so the last line
    visible is a line cut in half. That reads as broken rather than as scrollable — it was reported
-   that way. Sticky, so it stays at the foot of the viewport while the content moves under it. */
-.sheet.is-scrollable::after {
+   that way. Sticky, so it stays at the foot of the viewport while the content moves under it.
+
+   Drawn on .has-more, which sheet.js sets only while REAL content is below the fold (sheetfade.js),
+   not on .is-scrollable. A sticky box cannot leave its parent's content box, so this one sits 28px
+   above the panel's foot whenever the viewport reaches the panel's bottom padding: a sheet that
+   overflowed by a few pixels, or was scrolled to its end, wore it over its last control. That is how
+   "Onwards" on the level-up screen came to have its top half darkened and its label cut across. */
+.sheet.has-more::after {
   content: "";
   display: block;
   position: sticky;
@@ -2798,8 +2809,9 @@ button.card-open:active { transform: scale(0.99); }
   pointer-events: none;
   /* transparent, not a hand-written rgba of the same colour: gradients interpolate in
      premultiplied alpha, so this fades to nothing rather than through grey, and it keeps the
-     sheet's ground named once. */
-  background: linear-gradient(to top, var(--surface), transparent);
+     sheet's ground named once: --sheet-ground, which a sheet with another ground sets (the
+     celebrations are on --bg, and a --surface fade over them was a lighter band). */
+  background: linear-gradient(to top, var(--sheet-ground, var(--surface)), transparent);
 }
 
 /* ==========================================================================

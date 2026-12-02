@@ -14,6 +14,7 @@
 import { el, render } from "../dom.js";
 import { showProblem } from "./problem.js";
 import { setSheetOpen } from "../bridge.js";
+import { moreBelow } from "./sheetfade.js";
 
 /**
  * How tall the window really is, as opposed to how tall it says it is.
@@ -358,6 +359,10 @@ function attachDrag(layer, close) {
  * it can be read, and is dragged by its grip or title row instead. Getting this backwards is what
  * made the gesture look broken: with pan-y everywhere, the browser answered a downward drag with
  * its own overscroll and cancelled our pointer stream a few pixels in.
+ *
+ * It also says whether there is REAL content below the fold (has-more), which is a different
+ * question and moves as the sheet is scrolled: the fade that hints "scroll for more" is drawn on
+ * that, not on "can scroll at all". See sheetfade.js for why the two had to be told apart.
  */
 function markScrollable(layer) {
   const panel = layer.querySelector(".sheet");
@@ -366,7 +371,21 @@ function markScrollable(layer) {
   const measure = () => {
     if (!panel.isConnected) return;
     panel.classList.toggle("is-scrollable", panel.scrollHeight > panel.clientHeight + 1);
+    panel.classList.toggle("has-more", moreBelow({
+      scrollHeight: panel.scrollHeight,
+      clientHeight: panel.clientHeight,
+      scrollTop: panel.scrollTop,
+      paddingBottom: parseFloat(getComputedStyle(panel).paddingBottom) || 0,
+    }));
   };
+
+  // Scrolling moves it: more below at the top, nothing below at the end. Once a frame, not once an event.
+  let scrollQueued = false;
+  panel.addEventListener("scroll", () => {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => { scrollQueued = false; measure(); });
+  }, { passive: true });
 
   // Measured repeatedly, not once.
   //

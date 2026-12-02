@@ -218,6 +218,14 @@ on the wrong one.
 | The engine is read once a morning, after eight, with no window — three tries, then tomorrow | `habit/MorningPass.kt` — `due`, `HeadlessSummary` | `.../MorningPassTest.kt` |
 | A notification's ask survives a cold start: parked until the page can hear it | `habit/HabitBridge.kt` — `ShellOpen`, `announceReady` | — (verified by hand) |
 
+## Sheets
+
+| Rule | Owned by | Enforced by |
+|---|---|---|
+| A scrolling sheet's "more below" fade shows only while real content is below the fold (more than its own bottom padding), so it is never over the last control, at rest or at the end of the scroll | `js/ui/sheetfade.js` — `moreBelow`; `js/ui/sheet.js` — `markScrollable`; `css/app.css` — `.sheet.has-more::after` | `test/sheetfade.test.mjs`, `e2e/sheetfade.spec.mjs` |
+| A celebration's medal and gaps give way to the page's height, so its button is on screen on a small phone | `css/app.css` — `.v2-cele-*` (`--shell-vh`) | `e2e/sheetfade.spec.mjs` |
+| Nothing on a habit's page is wider than the page: the grain toggle and the date range wrap | `css/app.css` — `.hd-controls` | `e2e/fit.spec.mjs` |
+
 ## The seam between the two halves
 
 Both directions have a drift guard, and both exist because a field once crossed in one direction
