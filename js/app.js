@@ -32,13 +32,13 @@ const inviteParam = params.get("i")
   || (location.pathname.startsWith("/i/") ? location.pathname.slice(3) : null);
 
 /**
- * Whether this device shows the v2 Today: `?v2=1` turns it on and is remembered, `?v2=0` turns it
- * off, and Settings (the menu on the current screens) has the same switch for a phone with no
- * address bar. See flags.js.
+ * Whether this device shows the new screens. They are the default: `?v2=0` chooses the current
+ * screens and is remembered, `?v2=1` chooses the new ones again, and Settings (the menu on the
+ * current screens) has the same switch for a phone with no address bar. See flags.js.
  */
 function readV2() {
   let stored = null;
-  try { stored = localStorage.getItem(V2_KEY); } catch { /* storage blocked: the address decides */ }
+  try { stored = localStorage.getItem(V2_KEY); } catch { /* storage blocked: the address decides, else the new screens */ }
   const put = v2ToStore(location.search);
   if (put != null) { try { localStorage.setItem(V2_KEY, put); } catch { /* this session only */ } }
   return v2From(location.search, stored);

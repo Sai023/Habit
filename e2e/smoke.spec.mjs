@@ -5,8 +5,14 @@
 // is itself something to test — it is a real code path (demoBlocked() in app.js) that a click has
 // to actually reach through dom.js's rendering and app.js's event wiring, which is exactly the seam
 // the 55 engine-only test files in test/ cannot see.
+//
+// These three are about the CURRENT screens, which a phone still gets by choosing them, so they ask
+// for them by name (&v2=0): with nothing in the address a phone now gets the new screens (see
+// default.spec.mjs and v2.spec.mjs).
 
 import { test, expect } from "@playwright/test";
+
+const CURRENT = "/?demo=1&v2=0";
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (err) => { throw new Error(`Uncaught page error: ${err.message}`); });
@@ -16,7 +22,7 @@ test("demo boots, renders real engine output, and throws no console errors", asy
   const errors = [];
   page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
 
-  await page.goto("/?demo=1");
+  await page.goto(CURRENT);
 
   await expect(page).toHaveTitle(/Goal Buddy/);
   // Names baked into demo.js's fixture (js/ui/demo.js) — real replay() output, not markup.
@@ -27,7 +33,7 @@ test("demo boots, renders real engine output, and throws no console errors", asy
 });
 
 test("tab navigation switches between Today and Board", async ({ page }) => {
-  await page.goto("/?demo=1");
+  await page.goto(CURRENT);
 
   const todayTab = page.getByRole("button", { name: /Today/ });
   const boardTab = page.getByRole("button", { name: /Board/ });
@@ -45,7 +51,7 @@ test("tab navigation switches between Today and Board", async ({ page }) => {
 });
 
 test("logging a habit in demo mode is refused with a clear message, not silently", async ({ page }) => {
-  await page.goto("/?demo=1");
+  await page.goto(CURRENT);
 
   // Steps is SOURCE.MANUAL in the demo fixture, so it has a "＋ Log" button (sensor-fed habits,
   // like Sleep, deliberately don't — see dashboard.js's comment on why).

@@ -23,7 +23,7 @@ async function toBottom(page) {
   return at;
 }
 
-for (const [screens, url] of [["current screens", "/?demo=1"], ["new screens", "/?demo=1&v2=1"]]) {
+for (const [screens, url] of [["current screens", "/?demo=1&v2=0"], ["new screens", "/?demo=1&v2=1"]]) {
   test(`${screens}: a tab you switch to starts at its top`, async ({ page }) => {
     await page.goto(url);
     const tab = (name) => page.locator("nav.nav .nav-btn", { hasText: name });

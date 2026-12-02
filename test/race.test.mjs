@@ -74,14 +74,27 @@ test("head-to-head compares hit rates on habits you both track, and names who is
   assert.ok(h.pairs.every((p) => !("value" in p)), "rates only, never values");
 });
 
-test("the v2 switch: the address turns it on or off, otherwise the stored choice stands", () => {
+test("the new screens are the default: the address chooses, then the stored choice, and with neither they are on", () => {
+  // The address wins over anything stored, either way.
   assert.equal(v2From("?v2=1", null), true);
   assert.equal(v2From("?v2=0", "1"), false);
+  assert.equal(v2From("?v2=1", "0"), true);
+  assert.equal(v2From("?v2=0", null), false);
+  // No choice in the address: what the phone stored stands.
   assert.equal(v2From("", "1"), true);
-  assert.equal(v2From("?tab=board", null), false);
+  assert.equal(v2From("", "0"), false, "a phone that chose the current screens keeps them");
+  assert.equal(v2From("?tab=board", "0"), false, "an address with other things in it is still no choice");
+  // Nothing chosen anywhere: the new screens.
+  assert.equal(v2From("", null), true, "a phone that has chosen nothing gets the new screens");
+  assert.equal(v2From("?tab=board", null), true);
+  assert.equal(v2From(undefined, null), true);
+  // Only a stored "0" is a choice to leave them; a value nobody writes is no choice at all.
+  for (const junk of ["", "true", "false", "no", "2", " 0"]) assert.equal(v2From("", junk), true, "stored " + JSON.stringify(junk));
+  // What is written back: only an explicit choice in the address, so merely opening the app stores nothing.
   assert.equal(v2ToStore("?v2=1"), "1");
   assert.equal(v2ToStore("?v2=0"), "0");
   assert.equal(v2ToStore("?tab=board"), null);
+  assert.equal(v2ToStore(""), null);
 });
 
 if (failures.length) {

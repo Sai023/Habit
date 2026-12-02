@@ -115,8 +115,8 @@ export function openHabitsSheet(
             "You — name, group, reminders, backup →")
         : null,
 
-      // The v2 Today, while it is a preview. Inside Pause there is no address bar to add ?v2=1 to,
-      // so this is how the group tries it on their own phones, and how they come back.
+      // The new screens are the default, so this menu is only seen by a phone that chose the current
+      // ones, and this is how it comes back. Inside Pause there is no address bar to add ?v2=1 to.
       onToggleV2
         ? el("button.link", { onclick: () => handOffTo(() => onToggleV2(!v2On)) },
             v2On ? "Back to the current Today" : "Try the new Today (preview) →")
