@@ -51,9 +51,11 @@ test("one gear on Today, Board and Me opens Settings, and the menu button is gon
 test("in a browser it shows the group's settings and nothing about the phone", async ({ page }) => {
   await page.goto(DEMO);
   await openSettings(page);
-  for (const id of ["goals", "habit:urges", "add-habit", "people", "invite", "travel", "seasons", "scoring", "screens"]) {
+  for (const id of ["goals", "habit:urges", "people", "invite", "travel", "seasons", "scoring", "screens"]) {
     await expect(setting(page, id)).toBeVisible();
   }
+  // A group's habits are not added or retired from here.
+  for (const id of ["add-habit", "retired", "shared-habit"]) await expect(setting(page, id)).toHaveCount(0);
   await expect(setting(page, "budget")).toHaveCount(0);
   await expect(page.locator(".sheet-layer .v2-set-status")).toHaveCount(0);
   await search(page).fill("daily budget");

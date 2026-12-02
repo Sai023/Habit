@@ -44,7 +44,7 @@ ever observes. Paths below are relative to each repo's root.
 | A retired metric becomes the one that replaced it | `js/schema.js` — `LEGACY_METRIC` | `test/legacy.test.mjs` |
 | A retired preset name is renamed only where nobody typed over it | `js/schema.js` — `LEGACY_NAME` | `test/legacy.test.mjs` |
 | Deleting a habit retires it (kept in `state.retired`), it does not drop it; the logs never move | `js/habits.js` — `HABIT_DELETE` reducer | `test/habits.test.mjs` |
-| Restoring re-emits `habit_def` under the same id, so entries reattach and the birthday (taper/streak start) is unchanged | `js/habits.js` — `HABIT_DEF` (prev falls back to the retired def), `js/store.js` — `restoreHabit`, `js/ui/habitsheet.js` — Retired section | `test/habits.test.mjs` |
+| Restoring re-emits `habit_def` under the same id, so entries reattach and the birthday (taper/streak start) is unchanged | `js/habits.js` — `HABIT_DEF` (prev falls back to the retired def), `js/store.js` — `restoreHabit`, `js/ui/editor.js` — the restore offer (`matchRetired`) | `test/habits.test.mjs` |
 | Adding a habit that matches a retired one by name+metric offers to restore it (reuse the id) instead of forking a new one | `js/ui/editor.js` — save() retired-match guard | browser-verified |
 
 ## Yours versus the group's
@@ -62,6 +62,7 @@ on the wrong one.
 | A habit's own target is a SEED, written only at birth | `js/edits.js` — `habitFields` | `test/edits.test.mjs` |
 | The weekly pace comes from your target (your goal and any taper), read as the score reads it, on every screen | `js/score.js` — `expectedBy`; `js/workoutv2.js` — `weeklyTarget` | `test/score.test.mjs`, `test/today.test.mjs`, `test/phase8.test.mjs` |
 | An edit screen shows what you last SET, not what is in force | `js/edits.js` — `goalToShow` | `test/edits.test.mjs` |
+| Settings is about you: it does not add a group's habit, list retired ones, or edit a shared one (which led to retiring it), by row or by search | `js/settings.js` — `settingsModel`, `insideRows` | `test/settings.test.mjs`, `test/settings-edge.test.mjs`, `e2e/settings-edge.spec.mjs` |
 
 ## The past is closed
 

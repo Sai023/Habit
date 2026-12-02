@@ -660,16 +660,17 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     const sure = await confirmSheet(document.body, v2
       ? {
           title: "Retire " + named + "?",
-          body: "It goes for the whole group. Its past entries are kept, and anyone can bring it "
-            + "back with all of them from Group → Retired.",
+          // No promise of a way back: Settings no longer has a Retired list to bring one back from.
+          body: "It goes for the whole group. Its past entries are kept.",
           confirmLabel: "Retire it",
           v2: true,
         }
       : {
           title: "Delete " + named + "?",
+          // The current screens' menu has no Retired list either; what brings it back is adding a
+          // habit with the same name, which offers it (matchRetired, below).
           body: "It goes for the whole group — everyone will see it disappear. Its past entries are "
-            + "kept, and anyone can bring it back with all of them from Habits → Retired, so this "
-            + "is reversible.",
+            + "kept, and adding a habit with the same name brings it back with all of them.",
           confirmLabel: "Delete it",
         });
     if (!sure) return;

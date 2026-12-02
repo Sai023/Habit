@@ -6,7 +6,7 @@
 // settings over this screen.
 
 import { METRIC } from "./schema.js";
-import { habitRows, retiredRows, peopleRows } from "./groupv2.js";
+import { habitRows, peopleRows } from "./groupv2.js";
 import { duplicateGroups } from "./roster.js";
 import { habitHues } from "./habitcolour.js";
 import { pauseAlert } from "./todayv2.js";
@@ -120,8 +120,6 @@ function insideRows(inApp, habits) {
       goal("goal-source", "How a habit is counted",
         ["i log it", "my watch", "goal buddy counts it", "track automatically", "tracking source", "manual", "automatic", "log by hand"]),
       goal("goal-optout", "Opt in or out of a habit", ["opt out", "opt in", "skip a habit", "stop tracking", "not doing", "pause a habit", "turn off a habit"]),
-      inside("shared-habit", "Edit a shared habit", "Your habits", { kind: "shared" },
-        ["rename habit", "edit habit", "delete habit", "remove habit", "remove a habit", "retire habit", "change habit", "taper", "cadence", "schedule", "category"]),
     ] : []),
   ];
   if (!inApp) return web;
@@ -166,7 +164,6 @@ export function settingsModel({ state, me, today, caps = {}, phone = null, pause
   const set = inApp ? phone : null;
   const from = (key) => (set ? set[key] : null);
   const hues = habitHues(state);
-  const retired = retiredRows(state);
   const people = peopleRows(state, me);
   const twice = duplicateGroups([...state.members.values()]).length > 0;
 
@@ -176,18 +173,20 @@ export function settingsModel({ state, me, today, caps = {}, phone = null, pause
   }));
 
   const sections = [];
-  const section = (id, title, list) => sections.push({ id, title, rows: list.filter(Boolean) });
+  // A section with nothing in it is not kept: a heading over nothing is worse than no heading.
+  const section = (id, title, list) => {
+    const rows = list.filter(Boolean);
+    if (rows.length) sections.push({ id, title, rows });
+  };
 
+  // Your habits are here to set YOUR goal on (and to opt in or out of). Adding, retiring and bringing
+  // back the group's habits are not offered: what the group tracks is the group's to settle.
   section("habits", "Your habits", [
     // With no habits there is nothing to set a goal on, and the goals screen would not open.
     habits.length
       ? row("goals", "My goals", "Your targets and reminders", { kind: "goals" }, { keywords: ["target", "goal", "my number", "change target", "how many"] })
       : null,
     ...habits,
-    row("add-habit", "Add a habit", "For the whole group", { kind: "habit-new" }, { keywords: ["new habit", "create habit", "track something"] }),
-    retired.length
-      ? row("retired", "Retired habits", "History kept; bring one back", { kind: "retired" }, { value: String(retired.length), keywords: ["deleted", "removed", "bring back"] })
-      : null,
   ]);
 
   if (inApp) {

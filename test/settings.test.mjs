@@ -72,12 +72,13 @@ test("inside the app: one screen, its headings in order", () => {
 });
 
 test("nothing is lost: every setting from both old screens is on the screen or found by search", () => {
+  // (Except adding and retiring a group's habits, which Settings no longer offers: see below.)
   const m = model({ retired: true });
   // [what somebody would type, the entry it must find among its first three]
   const INVENTORY = [
     // the old web menu
-    ["my goals", "goals"], ["add a habit", "add-habit"], ["steps", "habit:steps"], ["workouts", "habit:gym"],
-    ["sleep", "habit:sleep"], ["savings", "habit:save"], ["retired", "retired"], ["people", "people"],
+    ["my goals", "goals"], ["steps", "habit:steps"], ["workouts", "habit:gym"],
+    ["sleep", "habit:sleep"], ["savings", "habit:save"], ["people", "people"],
     ["merge", "merge"], ["invite", "invite"], ["current screens", "screens"], ["travel mode", "travel"],
     ["seasons", "seasons"], ["how scoring works", "scoring"],
     // the phone's Settings, and every page under it
@@ -94,7 +95,7 @@ test("nothing is lost: every setting from both old screens is on the screen or f
   const missing = INVENTORY.filter(([query, id]) => !found(m, query).slice(0, 3).includes(id))
     .map(([query, id]) => query + " -> " + id + " (got " + found(m, query).slice(0, 3).join(", ") + ")");
   assert.deepEqual(missing, []);
-  const onScreen = ["goals", "add-habit", "retired", "habit:puffs", "budget", "apps", "focusHours", "checkIn", "evening", "moments",
+  const onScreen = ["goals", "habit:puffs", "budget", "apps", "focusHours", "checkIn", "evening", "moments",
     "people", "invite", "name", "travel", "seasons", "scoring", "health", "backup", "advanced", "screens", "leave"];
   for (const id of onScreen) assert.ok(rowOf(m, id), "a row for " + id);
 });
@@ -106,7 +107,7 @@ test("everyday words find the right thing", () => {
     ["export", "backup"], ["import", "restore"], ["notification", "evening"], ["reminder", "reminders"],
     ["reminder", "evening"], ["screen time limit", "budget"], ["vaping", "habit:puffs"], ["gym", "habit:gym"],
     ["nickname", "name"], ["friend", "invite"], ["samsung", "health"], ["steps not updating", "sync"],
-    ["instagram", "apps"], ["target", "goals"], ["rename habit", "shared-habit"], ["old design", "screens"],
+    ["instagram", "apps"], ["target", "goals"], ["old design", "screens"],
   ];
   const wrong = WORDS.filter(([q, id]) => !found(m, q).slice(0, 4).includes(id))
     .map(([q, id]) => q + " -> " + id + " (got " + found(m, q).slice(0, 4).join(", ") + ")");
@@ -142,9 +143,23 @@ test("a habit opens your own goal, not the shared habit", () => {
   assert.ok(/counted automatically|logged by hand/.test(steps.sub), steps.sub);
 });
 
-test("retired habits show only when there are some", () => {
-  assert.equal(rowOf(model(), "retired"), undefined);
-  assert.equal(rowOf(model({ retired: true }), "retired").value, "1");
+test("Settings does not offer to add or retire a group's habit, whatever the group holds", () => {
+  // What a group's habits are is the group's to settle, not each phone's to change from Settings:
+  // no "Add a habit", no "Retired habits", and no "Edit a shared habit" (which led to retiring one).
+  const GONE = ["add-habit", "retired", "shared-habit"];
+  for (const retired of [false, true]) {
+    const m = model({ retired });
+    const ids = m.sections.flatMap((s) => s.rows.map((r) => r.id));
+    for (const gone of GONE) assert.ok(!ids.includes(gone), gone + " is not a row (retired " + retired + ")");
+    assert.ok(!m.index.some((e) => GONE.includes(e.id)), "nor is any of them found by search");
+    const kinds = new Set(m.index.map((e) => e.action && e.action.kind));
+    for (const kind of ["habit-new", "retired", "shared"]) assert.ok(!kinds.has(kind), "nothing opens " + kind);
+    // However somebody asks for them.
+    for (const q of ["add a habit", "new habit", "create habit", "track something", "retired habits", "retire habit", "delete habit",
+      "remove a habit", "bring back", "deleted", "rename habit", "edit habit", "shared habit", "change habit"]) {
+      assert.deepEqual(found(m, q).filter((id) => GONE.includes(id)), [], "searching " + JSON.stringify(q));
+    }
+  }
 });
 
 test("phone rows show the phone's own current values", () => {

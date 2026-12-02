@@ -69,7 +69,7 @@ test("a question works like the words in it: filler is not held against the sear
   const ASKED = [
     ["how do i invite a friend", "invite"], ["turn off notifications", "evening"], ["remind me", "reminders"],
     ["change my name", "name"], ["backup my data", "backup"], ["how are points calculated", "scoring"],
-    ["where is travel mode", "travel"], ["i want to add a habit", "add-habit"], ["please show my goals", "goals"],
+    ["where is travel mode", "travel"], ["please show my goals", "goals"],
     ["switch back to the old screens", "screens"], ["can i delete my data", "leave"],
   ];
   const wrong = ASKED.filter(([q, id]) => !top(m, q, 3).includes(id)).map(([q, id]) => q + " -> " + id + " (got " + top(m, q, 3).join(", ") + ")");
@@ -169,7 +169,7 @@ test("every way a person might ask for a setting finds it", () => {
     ["accessibility", "pause-on"], ["pause not working", "pause-on"], ["turn pause on", "pause-on"], ["send logs", "diagnostics"],
     ["steps wrong", "health"], ["missing steps", "health"],
     // habits, and what is inside My goals
-    ["remove a habit", "shared-habit"], ["change target", "goals"], ["opt out", "goal-optout"],
+    ["change target", "goals"], ["opt out", "goal-optout"],
     ["who can see my steps", "goal-visibility"], ["hide my numbers", "goal-visibility"], ["private", "goal-visibility"], ["progress only", "goal-visibility"],
     ["i log it", "goal-source"], ["my watch", "goal-source"], ["track automatically", "goal-source"],
     ["app keeps stopping", "battery"],
@@ -189,16 +189,16 @@ test("Pause's own switch in Android has a place, but only on the phone", () => {
 
 // ---- 3. groups nobody planned for -------------------------------------------------------------
 
-test("a group with no habits has nothing to set goals on, so nothing offers to", () => {
+test("a group with no habits has nothing to set goals on, so nothing offers to, and no empty heading is left", () => {
   const m = model({ state: group({ habits: [] }) });
   const ids = rowIds(m);
   assert.ok(!ids.includes("goals"), "My goals would do nothing");
-  assert.ok(ids.includes("add-habit"), "adding one is the way out");
-  for (const gone of ["reminders", "shared-habit", "goal-visibility", "goal-source", "goal-optout"]) {
+  for (const gone of ["reminders", "goal-visibility", "goal-source", "goal-optout"]) {
     assert.ok(!m.index.some((e) => e.id === gone), gone + " has nothing to open");
   }
-  assert.ok(m.index.some((e) => e.id === "add-habit"));
   assert.ok(ids.includes("people") && ids.includes("invite"), "the rest is untouched");
+  assert.ok(m.sections.every((s) => s.rows.length > 0), "a section with no rows is not kept: " + m.sections.filter((s) => !s.rows.length).map((s) => s.title));
+  assert.ok(!m.sections.some((s) => s.id === "habits"), "so there is no 'Your habits' over nothing");
 });
 
 test("one person alone, and one habit alone, are fine", () => {
@@ -233,10 +233,12 @@ test("more habits than colours still get one each, and none breaks", () => {
   assert.equal(new Set(rowIds(m)).size, rowIds(m).length, "no two rows share an id");
 });
 
-test("retired habits are counted, and listed only while there are some", () => {
-  const some = model({ state: group({ habits: SIX, retired: [["r1", "Water"], ["r2", "Reading"]] }) });
-  assert.equal(some.sections[0].rows.find((r) => r.id === "retired").value, "2");
-  assert.ok(!model({ state: group({ habits: SIX }) }).sections[0].rows.some((r) => r.id === "retired"));
+test("retired habits are not offered in Settings, however many a group has", () => {
+  for (const retired of [[], [["r1", "Water"]], [["r1", "Water"], ["r2", "Reading"], ["r3", "Yoga"]]]) {
+    const m = model({ state: group({ habits: SIX, retired }) });
+    assert.ok(!rowIds(m).includes("retired"), retired.length + " retired: no row");
+    assert.ok(!m.index.some((e) => ["retired", "add-habit", "shared-habit"].includes(e.id)), retired.length + " retired: not found by search either");
+  }
 });
 
 test("names are shown as they are, never changed", () => {
@@ -303,7 +305,8 @@ test("stress: any group, any phone, any question: nothing throws and the invaria
   const rand = rng(20261201);
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const metrics = Object.values(METRIC);
-  const KINDS = new Set(["goal", "goals", "habit-new", "retired", "people", "shared", "invite", "travel", "seasons", "scoring", "screens", "me", "phone"]);
+  // No "habit-new", "retired" or "shared": Settings does not add, list or edit a group's habits.
+  const KINDS = new Set(["goal", "goals", "people", "invite", "travel", "seasons", "scoring", "screens", "me", "phone"]);
   let runs = 0;
   // What the run actually covered, so a generator that quietly makes nothing cannot pass for a test.
   const seen = { most: 0, retired: 0, empty: 0, twice: 0, inApp: 0, browser: 0 };

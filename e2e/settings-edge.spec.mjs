@@ -188,35 +188,29 @@ test("many habits fit, colour and scroll", async ({ page }) => {
 
 // ---- groups with a different shape ------------------------------------------------------------
 
-test("a group with no habits does not offer goals it cannot open", async ({ page }) => {
+test("a group with no habits does not offer goals it cannot open, and leaves no empty heading", async ({ page }) => {
   await openWith(page, { habits: [] });
   await expect(setting(page, "goals")).toHaveCount(0);
-  await expect(setting(page, "add-habit")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your habits" })).toHaveCount(0);
+  await expect(setting(page, "people")).toBeVisible();
   await search(page).fill("reminder");
   await expect(sheet(page)).toContainText("No settings match");
-  await search(page).fill("");
-  await setting(page, "add-habit").click();
-  expect(await page.evaluate(() => window.__h.calls)).toEqual([["editHabit", null]]);
 });
 
-test("retired habits: counted, listed, brought back with a question first, and the page leaves when none are left", async ({ page }) => {
+test("Settings does not offer to add, list or retire a group's habits, however it is asked", async ({ page }) => {
   await openWith(page, { habits: SIX, retired: [["r1", "Water"], ["r2", "Reading"]] });
-  await expect(setting(page, "retired")).toContainText("2");
-  await setting(page, "retired").click();
-  await expect(page.locator(".sheet-layer .v2-head-title").last()).toHaveText("Retired habits");
-  await expect(sheet(page)).toContainText("Water");
-  await expect(sheet(page)).toContainText("Reading");
-  await page.getByRole("button", { name: "Bring back" }).first().click();
-  await expect(page.getByRole("button", { name: "Leave it retired" })).toBeVisible();
-  await page.getByRole("button", { name: "Leave it retired" }).click();
+  for (const id of ["add-habit", "retired", "shared-habit"]) await expect(setting(page, id)).toHaveCount(0);
+  await expect(sheet(page)).not.toContainText("Add a habit");
+  await expect(sheet(page)).not.toContainText("Retired habits");
+  // Each way somebody might look for them finds nothing of the kind.
+  for (const q of ["add a habit", "new habit", "retired", "retire habit", "delete habit", "remove a habit", "bring back", "edit a shared habit"]) {
+    await search(page).fill(q);
+    for (const id of ["add-habit", "retired", "shared-habit"]) await expect(setting(page, id), q).toHaveCount(0);
+    await expect(sheet(page)).not.toContainText("Add a habit");
+    await expect(sheet(page)).not.toContainText("Retired habits");
+    await expect(sheet(page)).not.toContainText("Edit a shared habit");
+  }
   expect(await page.evaluate(() => window.__h.calls)).toEqual([]);
-  await page.getByRole("button", { name: "Bring back" }).first().click();
-  await page.getByRole("button", { name: "Bring it back" }).click();
-  await expect.poll(() => page.evaluate(() => window.__h.calls.map((c) => c[0] + ":" + c[1]))).toHaveLength(1);
-  // The app answers by sending the group again, now with nothing retired.
-  await page.evaluate(() => window.__h.update({ habits: [["steps", "Steps"], ["r1", "Water"], ["r2", "Reading"]] }));
-  await expect(page.locator(".sheet-layer .v2-head-title").last()).toHaveText("Settings");
-  await expect(setting(page, "retired")).toHaveCount(0);
 });
 
 test("the same person twice is pointed out, and merging asks first", async ({ page }) => {

@@ -560,14 +560,6 @@ async function onEditHabit(habitId) {
   });
 }
 
-/** Bring a retired habit back for the group, under its own id so its history returns with it. */
-const onRestoreHabit = guard("bring back", async (habitId, def) => {
-  if (demoBlocked() || !def) return;
-  const { restoreHabit } = await import("./store.js");
-  await restoreHabit(habitId, def);
-  await refresh();
-});
-
 /** The one Settings screen while it is open, so new values reach it: a sync, a save, the phone. */
 let settingsScreen = null;
 let settingsOpening = false;
@@ -603,8 +595,7 @@ async function openSettingsScreen() {
     settingsScreen = openSettingsSheet(document.body, {
       data: settingsData(),
       actions: {
-        goals: onEditGoals, editHabit: onEditHabit, invite: onInvite,
-        merge: onMergeMember, restore: onRestoreHabit,
+        goals: onEditGoals, invite: onInvite, merge: onMergeMember,
         travel: onTravel, seasons: onSeasons, scoring: onScoring,
         screens: () => onToggleV2(false), me: () => onTab("me"), phone: onPhoneSetting,
       },

@@ -2,15 +2,16 @@
 //
 // What is on it and how search works is settings.js (tested); this draws it. It stays open under
 // whatever it opens, so closing that returns here, and takes new values from the app as they
-// arrive (update). People, Retired habits and "which habit?" are pages inside it, with a way back.
+// arrive (update). People is a page inside it, with a way back. A group's habits are not added,
+// listed as retired or edited from here: Settings is about you, and what the group tracks is the group's.
 
 import { el, render } from "../dom.js";
 import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
 import { settingsModel, searchSettings, searchClosest } from "../settings.js";
-import { groupSub, habitRows, retiredRows, peopleRows } from "../groupv2.js";
+import { groupSub, peopleRows } from "../groupv2.js";
 import { duplicateGroups, mergeTarget, countMemberLogs } from "../roster.js";
-import { habitHues, hueClass } from "../habitcolour.js";
+import { hueClass } from "../habitcolour.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -35,13 +36,13 @@ const shorten = (text, n = 30) => {
 
 /**
  * [data] is settingsModel's input: { state, me, today, caps, phone, pause }.
- * [actions]: goals(habitId|null), editHabit(habitId|null), invite(), merge(from, into),
- * restore(habitId, def), travel(), seasons(), scoring(), screens(), me(), phone(page).
+ * [actions]: goals(habitId|null), invite(), merge(from, into), travel(), seasons(), scoring(),
+ * screens(), me(), phone(page).
  * Returns { update(data), close }.
  */
 export function openSettingsSheet(host, { data, actions, onClosed }) {
   let now = data;
-  let page = "main";       // main | people | retired | shared
+  let page = "main";       // main | people
   let query = "";
   let list = null;         // what search redraws on the main page; the box above it is left alone
   let box = null;          // the search box, so clearing can put the cursor back in it
@@ -90,12 +91,11 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
   /** What a tapped row does: a page in here, a switch of screens, or something the app opens. */
   function open(action) {
     switch (action.kind) {
-      case "people": case "retired": case "shared": go(action.kind); return;
+      case "people": go(action.kind); return;
       case "screens": sheet.close(); actions.screens(); return;
       case "me": sheet.close(); actions.me(); return;
       case "goal": actions.goals(action.habitId); return;
       case "goals": actions.goals(null); return;
-      case "habit-new": actions.editHabit(null); return;
       case "phone": actions.phone(action.page); return;
       case "invite": actions.invite(); return;
       case "travel": actions.travel(); return;
@@ -222,40 +222,8 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
     ];
   }
 
-  function retiredList() {
-    return el("div.v2-list", retiredRows(now.state).map((r) => el("div.v2-list-row.is-static",
-      el("span.v2-list-text", el("b", r.name), el("span", r.sub)),
-      el("button.v2-pill.is-outline", {
-        type: "button",
-        onclick: async () => {
-          const yes = await sure({
-            title: "Bring back " + r.name + "?",
-            body: "It comes back for the whole group under its old id, so every entry logged against it returns with it.",
-            confirmLabel: "Bring it back",
-            cancelLabel: "Leave it retired",
-          });
-          if (yes) await actions.restore(r.habitId, r.def);
-        },
-      }, "Bring back"))));
-  }
-
-  /** "Edit a shared habit" found by search: which one? */
-  function sharedList() {
-    const hues = habitHues(now.state);
-    const rows = habitRows(now.state, now.me, now.today);
-    if (!rows.length) return el("p.v2-set-none", "No habits yet. Add the first one from Settings.");
-    return el("div.v2-list", rows.map((h) => el("button.v2-list-row.v2-set-row", {
-      type: "button", "data-habit": h.habitId, onclick: () => actions.editHabit(h.habitId),
-    },
-      dot(hues.get(h.habitId)),
-      el("span.v2-list-text", el("b", h.name), el("span", h.sub)),
-      chevron())));
-  }
-
   const PAGES = {
     people: { title: "People", sub: groupName, body: peopleList },
-    retired: { title: "Retired habits", sub: () => "Their history is kept", body: retiredList },
-    shared: { title: "Edit a shared habit", sub: () => "Changes it for the whole group", body: sharedList },
   };
 
   function subPage() {
@@ -273,7 +241,6 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
   /** New data: a sync, a saved change, or the phone saying what its pages are set to now. */
   function update(next) {
     now = next;
-    if (page === "retired" && !retiredRows(now.state).length) { go("main"); return; }
     if (page !== "main" || !list || !list.isConnected) { paint(); return; }
     // The list is redrawn and the search box is left alone, so typing is never interrupted.
     fill();
