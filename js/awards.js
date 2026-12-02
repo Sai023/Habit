@@ -39,6 +39,9 @@ export function majorAwards(state, me, today) {
   // The day each tier was last crossed, so the moment that celebrates it can fire once, the
   // morning after, and know which crossing it was for.
   const lastDay = new Map();
+  // Every day a run landed on a tier's number, in the order it happened. A count says a medal was
+  // won twice; the popup that explains a medal has to say WHEN, and a count cannot.
+  const crossed = new Map(TIERS.map((t) => [t.at, []]));
 
   let day = earliestDay(state, today);
   const walkStart = day;
@@ -52,7 +55,7 @@ export function majorAwards(state, me, today) {
     // middle of a streak is not a failure, and the streak walk agrees.
     if (won === null) { day = addDays(day, 1); continue; }
     run = won ? run + 1 : 0;
-    if (counts.has(run)) { counts.set(run, counts.get(run) + 1); lastDay.set(run, day); }
+    if (counts.has(run)) { counts.set(run, counts.get(run) + 1); lastDay.set(run, day); crossed.get(run).push(day); }
     day = addDays(day, 1);
   }
 
@@ -60,6 +63,7 @@ export function majorAwards(state, me, today) {
     ...tier,
     times: counts.get(tier.at) || 0,
     last: lastDay.get(tier.at) || null,
+    crossings: crossed.get(tier.at) || [],
   }));
 }
 
@@ -92,15 +96,17 @@ export function habitAwards(state, me, today) {
 
     const steps = habitSteps(habit.period);
     const counts = new Map(steps.map((n) => [n, 0]));
+    // The period (a day, a week, a month) each crossing fell in, as `walk` keys it.
+    const crossed = new Map(steps.map((n) => [n, []]));
     let run = 0;
-    for (const status of w.statuses.values()) {
+    for (const [key, status] of w.statuses) {
       // A day with no data keeps the run where it is, and that is all it does. It must not reach the
       // count below: the run is still standing on the number it crossed, and counting it again would
       // win the same badge once for every quiet day that follows.
       if (status === NO_DATA) continue;
       if (status === HIT || status === EXEMPT) run += 1;
       else run = 0;
-      if (counts.has(run)) counts.set(run, counts.get(run) + 1);
+      if (counts.has(run)) { counts.set(run, counts.get(run) + 1); crossed.get(run).push(key); }
     }
 
     out.push({
@@ -114,6 +120,7 @@ export function habitAwards(state, me, today) {
         level: i + 1,
         span: habitSpan(at, habit.period),
         times: counts.get(at) || 0,
+        crossings: crossed.get(at) || [],
       })),
     });
   }

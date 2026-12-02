@@ -521,6 +521,14 @@
 .v2-habit-award-run { font-size: var(--fs-small); color: var(--dim); }
 .v2-habit-award-medals { flex: none; display: flex; gap: 4px; }
 .v2-habit-medal.is-locked .medal { opacity: 0.5; }
+/* A medal you have won is a button, and a press settles it, as a thing you touched would. The habit's
+   own medals are small, so their button reaches two pixels past them on every side without moving them. */
+.v2-award-tap { display: block; border-radius: 28px; }
+button.v2-ladder-cell { width: 100%; padding: 0; border-radius: var(--r); }
+button.v2-habit-medal { padding: 2px; margin: -2px; border-radius: 12px; }
+.v2-award-tap .medal-stage, button.v2-ladder-cell .medal, button.v2-habit-medal .medal { transition: transform 120ms ease; }
+.v2-award-tap:active .medal-stage, button.v2-ladder-cell:active .medal, button.v2-habit-medal:active .medal { transform: scale(0.94); }
+@media (prefers-reduced-motion: reduce) { .v2-award-tap .medal-stage, button.v2-ladder-cell .medal, button.v2-habit-medal .medal { transition: none; } }
 .v2-awards-note { margin: 24px 0 0; font-size: var(--fs-small); line-height: 19px; color: var(--dim); }
 .hd-ladder.is-v2 { margin-top: 26px; }
 
@@ -566,6 +574,28 @@
 .v2-cele-actions { width: 100%; margin-top: clamp(16px, calc(var(--shell-vh, 100vh) * 0.04), 30px); display: flex; flex-direction: column; align-items: stretch; }
 .sheet.v2 .v2-cele-actions .v2-cta { margin-top: 0; }
 .v2-cele-actions .v2-link { color: var(--dim); }
+
+/* ---- A medal you have won, opened from the case ----
+   The moment's own frame (the glow in the medal's colour, the posed medal, the same type) made smaller, so
+   a medal looks the same whether it was just won or is being looked at, with what it took underneath. The
+   glow is wider than the sheet, as the moment's is, so the sheet clips what lies beside it. */
+.sheet.v2.v2-award { overflow-x: hidden; }
+.v2-award-detail.v2-cele-frame { padding-top: 4px; }
+/* The glow is as wide as the sheet (the frame sits inside the sheet's 24px sides) and a circle, centred on the medal. */
+.v2-award-detail::before { top: -96px; left: -24px; right: -24px; width: auto; height: 420px; margin-left: 0; background: radial-gradient(circle closest-side, rgba(var(--glow), 0.3), rgba(var(--glow), 0)); }
+.v2-award-detail > .v2-award-x { position: absolute; top: -4px; right: 0; z-index: 1; }
+.v2-award-detail .v2-cele-eyebrow { margin-top: 3px; max-width: calc(100% - 96px); }
+/* The stage's height is set from the page's (see openAwardDetail), so the whole popup fits a phone. */
+.v2-award-detail .medal-stage { margin-top: 6px; }
+.v2-award-detail .v2-cele-title { margin-top: 0; }
+.v2-award-detail .v2-cele-head { margin-top: 6px; text-wrap: balance; }
+.v2-award-detail .v2-cele-more { margin-top: 4px; text-wrap: balance; }
+.v2-award-facts { width: 100%; margin-top: 16px; text-align: left; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.v2-award-facts .v2-kv { padding: 9px 0; }
+.v2-award-facts .v2-kv span { white-space: nowrap; }
+.v2-award-facts .v2-kv b { text-wrap: balance; }
+.v2-award-foot { margin: 10px 0 0; font-size: var(--fs-small); line-height: 18px; color: var(--dim); }
+.v2-award-detail .v2-cele-actions { margin-top: 14px; }
 
 /* ---- Workouts layer (v2 program hub) ---- */
 .wo-v2 .wo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 22px; }

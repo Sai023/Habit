@@ -8,10 +8,10 @@
 
 import { TIERS, HABIT_TIERS } from "./milestones.js";
 import { TITLES, LEVEL_MAX, titleFor } from "./levels.js";
-import { METRIC } from "./schema.js";
+import { METRIC, PERIOD } from "./schema.js";
 import { categoryFor, CATEGORY } from "./score.js";
-import { daysBetween } from "./habits.js";
-import { runText } from "./me.js";
+import { daysBetween, periodStart } from "./habits.js";
+import { runText, shortDate, sinceMonth } from "./me.js";
 
 /** The four streak tiers' materials, in TIERS order. */
 export const STREAK_MATERIALS = ["bronze", "silver", "gold", "diamond"];
@@ -205,3 +205,118 @@ export function dueAward(major, today, seen = new Set()) {
 }
 
 export const awardKey = (t) => t.at + "|" + t.last;
+
+// ============================================================================
+// The popup for a medal you have won
+// ============================================================================
+//
+// Tapping a medal in the case opens a layer that says what it was, when it was won, and where the run
+// stands now. Built here, pure, so what it says is tested and the layer only draws it.
+//
+// What it must not say. A habit's own medals use the streak medals' four metals but never their names
+// (see the top of this file), so the popup for one is called by how long it took ("Two months"), not by
+// a metal. A habit's medals are never announced to the group, and the popup must not imply they were.
+// And a streak medal that is not held now must not be described as if it were: the case keeps every
+// medal ever won, and the words say which one the run is holding.
+
+const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** "14 Oct", or "14 Oct 2025" when it was not this year. */
+export function whenText(day, today) {
+  return shortDate(day) + (day.slice(0, 4) === today.slice(0, 4) ? "" : " " + day.slice(0, 4));
+}
+
+/**
+ * When a habit's run reached a number, in its own cadence: the day, the week it fell in, or the month.
+ * [key] is the period as `walk` keys it (a day, an ISO week, a month); [monthStart] is the habit's own
+ * month anchor (Savings runs the 20th to the 19th).
+ */
+export function periodWhen(key, period, monthStart, today) {
+  if (period === PERIOD.WEEK) return "week of " + whenText(periodStart(key, period, monthStart), today);
+  if (period === PERIOD.MONTH) return sinceMonth(periodStart(key, period, monthStart), today);
+  return whenText(key, today);
+}
+
+/** The times a medal was won as one value: one or two named, then a count and the latest. Null for none. */
+export function wonText(list) {
+  if (!list || !list.length) return null;
+  if (list.length === 1) return capital(list[0]);
+  if (list.length === 2) return capital(list[0] + " and " + list[1]);
+  return list.length + " times, latest " + list[list.length - 1];
+}
+
+/**
+ * When a habit's medal was won, as one value in its own cadence. A weekly habit says the noun once
+ * ("Weeks of 12 Oct and 23 Nov", not "Week of 12 Oct and week of 23 Nov"); the rest list their days or months.
+ */
+export function habitWon(keys, period, monthStart, today) {
+  if (!keys || !keys.length) return null;
+  if (period !== PERIOD.WEEK) return wonText(keys.map((k) => periodWhen(k, period, monthStart, today)));
+  const starts = keys.map((k) => whenText(periodStart(k, period, monthStart), today));
+  if (starts.length === 1) return "Week of " + starts[0];
+  if (starts.length === 2) return "Weeks of " + starts[0] + " and " + starts[1];
+  return starts.length + " times, latest week of " + starts[starts.length - 1];
+}
+
+/** The highest streak medal the run has reached, or null. [major] is ascending, as majorAwards returns it. */
+export function heldTier(major, streak) {
+  const run = streak || 0;
+  let held = null;
+  for (const t of major || []) if (run >= t.at) held = t;
+  return held;
+}
+
+/**
+ * What the popup says about a streak medal that has been won. [tier] is a majorAwards entry; [streak]
+ * the run standing now. A medal held but with no crossing on record (a run older than the walk's
+ * horizon) is not given an invented date.
+ */
+export function streakDetail(tier, { streak = 0, today }) {
+  const i = Math.max(0, TIERS.findIndex((t) => t.at === tier.at));
+  const [head, more] = AWARD_WORDS[tier.at] || [tier.earned + " with every habit on goal.", ""];
+  const run = streak || 0;
+  const now = run >= tier.at ? "Held · day " + run
+    : run > 0 ? "Earning it again · " + run + " of " + tier.at
+    : "No run going";
+  return {
+    kind: "streak",
+    material: STREAK_MATERIALS[i],
+    emblem: "flame",
+    plaque: tier.at,
+    eyebrow: "Every habit on goal",
+    title: tier.name,
+    head,
+    more,
+    facts: [
+      { label: "Won", value: wonText((tier.crossings || []).map((d) => whenText(d, today))) || "With your current run" },
+      { label: "Right now", value: now },
+    ],
+    foot: "Streak medals are announced to the group.",
+    label: tier.name + " medal",
+  };
+}
+
+/**
+ * What the popup says about one of a habit's four medals. [h] is a habitAwards entry, [index] which of
+ * its levels (0..3), [habit] the habit itself, for the picture and its month anchor.
+ */
+export function habitDetail(h, index, habit, { today }) {
+  const level = h.levels[index];
+  const unit = runText(level.at, h.period);
+  return {
+    kind: "habit",
+    material: STREAK_MATERIALS[index],
+    emblem: emblemFor(habit || h),
+    plaque: null,
+    eyebrow: h.name + " · medal " + (index + 1) + " of " + h.levels.length,
+    title: capital(level.span) || unit,
+    head: unit + " in a row on goal for " + h.name + ".",
+    more: "Rest days and travel don’t break a run.",
+    facts: [
+      { label: "Won", value: habitWon(level.crossings, h.period, habit && habit.monthStart, today) || "—" },
+      { label: "Current run", value: h.streak ? runText(h.streak, h.period) : "None going" },
+    ],
+    foot: "A habit’s own medals are never announced.",
+    label: h.name + ", " + unit + " medal",
+  };
+}
