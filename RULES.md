@@ -63,6 +63,7 @@ on the wrong one.
 | The weekly pace comes from your target (your goal and any taper), read as the score reads it, on every screen | `js/score.js` — `expectedBy`; `js/workoutv2.js` — `weeklyTarget` | `test/score.test.mjs`, `test/today.test.mjs`, `test/phase8.test.mjs` |
 | An edit screen shows what you last SET, not what is in force | `js/edits.js` — `goalToShow` | `test/edits.test.mjs` |
 | Settings is about you: it does not add a group's habit, list retired ones, or edit a shared one (which led to retiring it), by row or by search | `js/settings.js` — `settingsModel`, `insideRows` | `test/settings.test.mjs`, `test/settings-edge.test.mjs`, `e2e/settings-edge.spec.mjs` |
+| No screen retires or deletes a group's habit: the shared-habit editor has no Retire or Delete on either set of screens. The engine still replays a retire event, and a habit an older phone retired is still offered back when one like it is added | `js/ui/editor.js` (no `remove`); `js/habits.js` — `HABIT_DELETE`; `js/edits.js` — `matchRetired` | `test/noretire.test.mjs`, `e2e/noretire.spec.mjs` |
 
 ## The past is closed
 

@@ -10,7 +10,7 @@ import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
 import { aimLabel, oftenLabel, perLabel, startingLabel, countsUnder, daysNote } from "../editorv2.js";
 import { confirmSheet } from "./confirmsheet.js";
-import { saveHabit, deleteHabit, bindSource, setGoals } from "../store.js";
+import { saveHabit, bindSource, setGoals } from "../store.js";
 import { sourceFor, isTracking } from "../habits.js";
 import { goalToShow, habitFields, matchRetired } from "../edits.js";
 import { countHabitLogs } from "../roster.js";
@@ -424,7 +424,6 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
         form.error ? el("p.err", form.error) : null,
         el("button.tap", { onclick: submit, disabled: form.busy },
           form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
-        !form.isNew ? el("button.link.danger", { onclick: remove }, "Delete this habit") : null,
       ),
     );
   }
@@ -469,7 +468,8 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
 
   /**
    * v2 (the shared-habit layer): the group's habit and nothing personal. What the kind fixes is a
-   * card of facts; what the group can change is the name, the days, the taper, and retiring it.
+   * card of facts; what the group can change is the name, the days and the taper. Retiring a habit
+   * is not offered by any screen: what a group tracks is the group's to settle.
    * A new habit also asks what it is, where everyone starts, and how yours is recorded.
    */
   function paintV2() {
@@ -551,11 +551,6 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
         form.error ? el("p.err", form.error) : null,
         el("button.v2-cta.is-block", { type: "button", onclick: submit, disabled: form.busy },
           form.busy ? "Saving…" : adding ? "Add for everyone" : "Save for everyone"),
-        existing
-          ? el("div.ed-retire",
-              el("button.v2-link.is-danger", { type: "button", onclick: remove }, "Retire this habit"),
-              el("span", "History is kept and anyone can bring it back"))
-          : null,
       ),
     );
   }
@@ -653,31 +648,9 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     }
   }
 
-  async function remove() {
-    // Logs are left alone on purpose: a deleted habit stops being tracked, but the history stays
-    // in the log, so bringing it back does not start anyone from zero.
-    const named = form.name || "this habit";
-    const sure = await confirmSheet(document.body, v2
-      ? {
-          title: "Retire " + named + "?",
-          // No promise of a way back: Settings no longer has a Retired list to bring one back from.
-          body: "It goes for the whole group. Its past entries are kept.",
-          confirmLabel: "Retire it",
-          v2: true,
-        }
-      : {
-          title: "Delete " + named + "?",
-          // The current screens' menu has no Retired list either; what brings it back is adding a
-          // habit with the same name, which offers it (matchRetired, below).
-          body: "It goes for the whole group — everyone will see it disappear. Its past entries are "
-            + "kept, and adding a habit with the same name brings it back with all of them.",
-          confirmLabel: "Delete it",
-        });
-    if (!sure) return;
-    await deleteHabit(form.habitId);
-    saved = true;
-    sheet.close();
-  }
+  // There is no remove() here, on purpose: no screen retires a group's habit (test/noretire.test.mjs).
+  // The engine still replays a retire event, and a habit an older phone retired is still offered back
+  // when somebody adds one with the same name and metric (matchRetired, in submit).
 
   paint();
 }

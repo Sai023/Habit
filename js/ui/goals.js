@@ -52,9 +52,9 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
   const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: layered ? "v2" : null });
 
   // `focus` narrows the sheet to ONE habit — the personal panel you land on when you tap a habit,
-  // where opting in/out and setting your own number is the whole point. Editing the shared habit
-  // (and deleting it, which lives inside that editor) is demoted to a link at the bottom, because
-  // it changes the habit for the whole group. With no focus it is the full "your goals" list.
+  // where opting in/out and setting your own number is the whole point. Editing the shared habit is
+  // demoted to a link at the bottom, because it changes the habit for the whole group. With no
+  // focus it is the full "your goals" list.
   const all = [...state.habits.values()];
   const habits = focus ? all.filter((h) => h.habitId === focus) : all;
   const focused = focus ? habits[0] : null;
@@ -114,7 +114,7 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
         focused && onEditHabit
           ? el("div.goal-shared",
               el("button.v2-link", { type: "button", onclick: () => { sheet.close(); onEditHabit(focus); } }, "Edit the shared habit"),
-              el("p.v2-note", "Changes its name, target or schedule for the whole group, and delete lives in there too."))
+              el("p.v2-note", "Changes its name, target or schedule for the whole group."))
           : null,
       ),
     );
@@ -149,14 +149,13 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
           busy ? "Saving…" : firstRun ? "Start tracking" : focused ? "Save" : "Save my goals"),
 
         // The group-affecting way in, demoted to a quiet link and clearly labelled — editing the
-        // shared habit (its name, target, cadence, taper) and, inside that, deleting it change the
-        // habit for everyone. It used to be the FIRST thing a tap landed on; now it is behind your
-        // own goal, where it belongs.
+        // shared habit (its name, target, cadence, taper) changes the habit for everyone. It used to
+        // be the FIRST thing a tap landed on; now it is behind your own goal, where it belongs.
         focused && onEditHabit
           ? el("div.goal-shared",
               el("button.link", { onclick: () => { sheet.close(); onEditHabit(focus); } },
                 "Edit the shared habit →"),
-              el("p.note-inline", "Changes its name, target or schedule for the whole group — and delete lives in there too."))
+              el("p.note-inline", "Changes its name, target or schedule for the whole group."))
           : null,
       ),
     );
