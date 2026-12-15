@@ -138,13 +138,15 @@ grant execute on function public.habit_account_unlink() to authenticated;
 --    Copy the Client ID and Client secret.
 --
 -- 2. Supabase -> Authentication -> Sign In / Providers -> Google: switch on, paste the Client ID and
---    secret, save. (Later, for the Pause app, add the Android client ID under "Authorized Client
---    IDs" as well, comma separated.)
+--    secret, save. Nothing else is needed for Pause: it signs in through the phone's browser with
+--    this same web client, so there is no Android client to make.
 --
 -- 3. Supabase -> Authentication -> URL Configuration:
 --    * Site URL: https://habit-six-inky.vercel.app
 --    * Redirect URLs: add https://habit-six-inky.vercel.app/  (and http://localhost:5173/ if you want
---      to try it from the dev server).
+--      to try it from the dev server), and  com.pause.breathe://auth  for Pause. That second one is
+--      the link the phone's browser uses to come back to the app; without it Supabase falls back to
+--      the Site URL and the browser stays on the web page.
 --
 -- 4. Only then set GOOGLE_SIGN_IN = true in js/config.js and ship. Until it is true the app shows no
 --    Google button and behaves exactly as before.

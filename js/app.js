@@ -14,12 +14,12 @@ import { dayKey, latestGoal, travelPeriod, addDays, groupDayHabit } from "./habi
 import { workoutLog } from "./workout.js";
 import { windowsToRead } from "./vitals.js";
 import { HABIT_DEFAULTS, PERIOD, MAX_BACKFILL_DAYS } from "./schema.js";
-import { installBridge, caps, isNative, setSyncConfig, onAppResume, shellToday } from "./bridge.js";
+import { installBridge, caps, isNative, setSyncConfig, onAppResume, shellToday, openSignIn, setIdentity } from "./bridge.js";
 import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_SIGN_IN } from "./config.js";
-import { signInAvailable, outcomeNote, changedIdentity, cleanedAddress } from "./account.js";
+import { signInAvailable, outcomeNote, changedIdentity, cleanedAddress, NATIVE_REDIRECT } from "./account.js";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -1127,7 +1127,8 @@ let signer = null;
 async function signIn() {
   if (!signer) {
     const { browserSignIn } = await import("./signin.js");
-    signer = await browserSignIn();
+    // Inside Pause the sign-in opens in the phone's browser and comes back to the app by its own link.
+    signer = await browserSignIn({ native: caps().embedded ? { open: openSignIn, redirectTo: NATIVE_REDIRECT } : null });
   }
   return signer;
 }
@@ -1171,6 +1172,37 @@ async function finishSignIn() {
 }
 
 /**
+ * Pause's browser has come back from Google with `?code=…` (or `?error=…`): finish the sign-in this
+ * page started. Held until boot is done, because the shell hands over its own idea of who this phone
+ * is during boot and a sign-in that landed first would be overwritten by it.
+ */
+let bootDone = false;
+let returnedSearch = null;
+async function finishNativeSignIn(search) {
+  if (isDemo || !googleOn()) return;
+  try {
+    const s = await signIn();
+    const outcome = await s.finish(search, "");
+    if (!outcome) return;
+    if (changedIdentity(outcome)) {
+      // The shell keeps its own copy of who this phone is and wins over this page at every start, so
+      // it has to be told, or the next launch would quietly undo what was just done.
+      const { identity } = await import("./store.js");
+      const me = await identity();
+      setIdentity({ code: me.code, memberId: me.memberId, name: me.name });
+      lastShellConfig = "";
+    }
+    await refreshAccountState();
+    tellOutcome(outcome);
+    if (changedIdentity(outcome)) { await refresh(); await startSync(); }
+    updateSettings();
+  } catch (err) {
+    console.warn("[sign-in]", err);
+    showProblem("Couldn't finish signing in. " + (err && err.message ? err.message : err));
+  }
+}
+
+/**
  * A phone that is signed in and in a group, but not yet linked, gets linked. Quiet: this can only
  * ever remember who somebody is, never move a phone to somebody else, so it needs no question.
  */
@@ -1202,7 +1234,7 @@ const onAccount = guard("account", async () => {
   const status = await s.status();
   const { openAccountSheet } = await import("./ui/accountsheet.js");
   openAccountSheet(document.body, {
-    status, v2: ui.v2,
+    status, v2: ui.v2, browser: caps().embedded,
     onSignIn: guard("sign-in", () => s.start()),
     onSignOut: guard("sign-out", async () => {
       await s.signOut();
@@ -1282,6 +1314,9 @@ async function boot() {
     onReady: (setup) => { handover = setup; applyEmbedded(); announce(); updateSettings(); },
     onSetBudget: (minutes) => { saveBudget(minutes).catch((err) => console.warn("[budget]", err)); },
     onPhoneSettings: () => updateSettings(),
+    onSignInReturn: (search) => {
+      if (bootDone) finishNativeSignIn(search); else returnedSearch = search;
+    },
     onNavigate: (tab) => {
       // Not a tab: the shell is handing over a notification tap. See showLevelIfAsked.
       if (tab === "level") { levelAsked = true; showLevelIfAsked(); return; }
@@ -1335,6 +1370,8 @@ async function boot() {
   await refresh();
   await startSync();
   await linkQuietly();
+  bootDone = true;
+  if (returnedSearch) { const search = returnedSearch; returnedSearch = null; await finishNativeSignIn(search); }
 }
 
 // Before boot, and outside it. If a bad build is what stopped the app starting, the machinery

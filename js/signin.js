@@ -99,7 +99,12 @@ export function makeSignIn({
       await meta.set(VERIFIER_KEY, { v, at: now() });
       const url = authorizeUrl({ supabaseUrl, redirectTo, challenge: await challenge(v) });
       if (!url) throw new Error("Sign-in isn't set up on this page.");
-      navigate(url);
+      // A shell that cannot open the browser says so with false, and a sign-in that goes nowhere
+      // must not look like one that is working.
+      if (navigate(url) === false) {
+        await meta.set(VERIFIER_KEY, null);
+        throw new Error("Couldn't open the browser to sign in.");
+      }
     },
 
     /**
@@ -159,8 +164,14 @@ export function makeSignIn({
   };
 }
 
-/** The real thing, on this page. Imports lazily so a page that never signs in never loads any of it. */
-export async function browserSignIn() {
+/**
+ * The real thing, on this page. Imports lazily so a page that never signs in never loads any of it.
+ *
+ * [native] is how it goes inside Pause: `{ open, redirectTo }`. Google will not run in the embedded
+ * view, so the address goes to the shell to open in the phone's browser, and the browser comes back
+ * to the app by a link of its own (redirectTo) rather than to this page's address.
+ */
+export async function browserSignIn({ native = null } = {}) {
   const [{ db }, store, config, { makeAccountAdapter }] = await Promise.all([
     import("./db.js"), import("./store.js"), import("./config.js"), import("./account-adapter.js"),
   ]);
@@ -171,7 +182,7 @@ export async function browserSignIn() {
     adopt: store.adoptIdentity,
     supabaseUrl: config.SUPABASE_URL,
     // The page's own address, with nothing after it: it is what has to be on Supabase's allow-list.
-    redirectTo: location.origin + "/",
-    navigate: (url) => location.assign(url),
+    redirectTo: native ? native.redirectTo : location.origin + "/",
+    navigate: native ? (url) => native.open(url) : (url) => location.assign(url),
   });
 }

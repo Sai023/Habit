@@ -19,7 +19,7 @@ export const WHY = "Sign in with Google and a new phone, a reinstall, or the bro
  * [status] is signin.status(): { signedIn, email }. [onSignIn] starts the redirect, [onSignOut]
  * forgets this phone's session. Both are the app's, so a failure surfaces where every other one does.
  */
-export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, v2 = true } = {}) {
+export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, v2 = true, browser = false } = {}) {
   const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); }, variant: v2 ? "v2" : null });
   const signedIn = !!(status && status.signedIn);
 
@@ -35,7 +35,9 @@ export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, 
     // A plain line, not the amber box: that style is for warnings, and this is only a reassurance.
     el("p.sheet-now", signedIn
       ? "Signing out only forgets the sign-in on this phone. You stay in the group, and your history stays where it is."
-      : "Only your email address is used, to tell the app it is you. The group never sees it."),
+      : "Only your email address is used, to tell the app it is you. The group never sees it."
+        // Inside Pause, Google cannot open in the app itself, so the way out and back is said up front.
+        + (browser ? " Google opens in your browser for a moment, then brings you back here." : "")),
     el("div.sheet-actions",
       signedIn
         ? el("button.ghost", { onclick: async () => { sheet.close(); await onSignOut(); } }, "Sign out on this phone")

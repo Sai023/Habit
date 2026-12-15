@@ -1,7 +1,7 @@
 # Sign in with Google
 
 *Why it exists, what is built, what is switched off, and what is left. Written when the web half
-shipped (December 2026); the Pause half is described at the end so it can be picked up cold.*
+shipped (December 2026); how it works inside Pause is described at the end.*
 
 ## Why
 
@@ -72,17 +72,51 @@ any request it did not expect fails the test, so nothing touches the live projec
 - Cancel at Google, and sign out.
 - A second Google account trying to link a member that is already linked.
 
-## Pause (not built yet)
+## Pause
 
-Google refuses to run its sign-in inside an embedded WebView, so the button is hidden in Pause
-(`signInAvailable` needs `caps().nativeGoogle`). To build it:
+Google refuses to run its sign-in inside an embedded WebView, and the habit app lives in one inside
+Pause. So there the sign-in goes **through the phone's browser** and comes back by a link of the
+app's own. (An earlier plan was Android's Credential Manager; the browser route was chosen because it
+needs no Google Play services, no new library and no second OAuth client tied to the app's signing
+key. The cost is a short trip out to the browser and back.)
 
-1. In the Pause shell, use Android's Credential Manager "Sign in with Google" with the **Web** client
-   ID, and a per-sign-in nonce, to get a Google ID token.
-2. Hand the token and nonce to the page over `HabitBridge`; the page calls `signin.withIdToken(token,
-   nonce)`, which already exists and ends in the same `reconcile`.
-3. Add the Android OAuth client (package `com.pause.breathe` and the signing key's SHA-1) in Google
-   Cloud, and put its client ID in Supabase's Google provider under "Authorized Client IDs".
-4. The shell keeps its own member id (`HabitPrefs`) and is the one that posts events from the phone.
-   When the page adopts a different identity (`adoptIdentity`), the shell must be told, exactly as for
-   a setup code. That handover is the part to read first.
+```
+page  --openSignIn({url})-->  shell opens the browser at Supabase's /auth/v1/authorize
+                              (provider=google, redirect_to=com.pause.breathe://auth, PKCE challenge)
+browser: Google, then Supabase  -->  com.pause.breathe://auth?code=...
+manifest hands the link to MainActivity  -->  PendingSignIn parks it  -->  tellSignInReturn
+shell  --HabitBridge.onSignInReturn({search:"?code=..."})-->  page
+page: signin.finish(search)  (exchanges the code with the secret only it holds)
+page  --setIdentity({code, memberId, name})-->  shell   (only if the phone became somebody else)
+```
+
+- **The shell never sees a token.** It carries a one-time code that is worthless without the PKCE
+  verifier, which stays in the page's storage. A link made up by another app exchanges for nothing.
+- **Both doors are narrow** (`SignIn.kt`, tested in `SignInTest.kt`): the bridge opens only a Google
+  `/auth/v1/authorize` address whose `redirect_to` is exactly `com.pause.breathe://auth`
+  (`NATIVE_REDIRECT` in `js/account.js` must stay spelled the same), and a returning link is rebuilt
+  as a bare `?code=` or `?error=`.
+- **Why `setIdentity` exists.** The shell keeps its own member id for syncing with no page open and
+  hands it to the page at every start, where it wins on WHO (`identityAction` "rebind"). Without
+  `setIdentity` a sign-in that switched the phone to a different member would be quietly undone the
+  next time the app opened. The shell follows only inside its own room, and clears what it had pushed
+  as the old member so the next sync sends it again as the new one.
+- **The page holds the return until boot is done**, so the shell's own handover cannot land on top of
+  the sign-in.
+- Announced as `nativeGoogle` by `announceReady`; an older shell does not, so older shells never show
+  the button.
+
+### What is not covered
+
+A **fresh install of Pause still needs an invite or setup code** to get into the room, because the
+app deliberately holds no Supabase project in it (`HabitSetup`). After that join, signing in with
+Google fixes *who* the phone is (switch to the member the account already has). The member minted by
+that join stays in the room as a stray with the same name; merge it from People (the merge offer for
+same-name duplicates). Restoring with no invite at all would mean building the project's public URL
+and key into the app, which is a separate decision.
+
+### Needs a phone
+
+Only a real handset can show the browser leg: Google's page, the return link opening the app (and not
+the browser staying on the web page), and the app resuming where it was. Everything either side of
+that is tested.

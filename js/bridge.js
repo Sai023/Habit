@@ -39,6 +39,9 @@ let capabilities = {
   focusHoursLink: false,
   // Whether openPhoneSetting() opens one page of the phone's settings by name (7.11 and later).
   settingsPages: false,
+  // Whether the shell can send somebody to Google in the phone's browser and be told when they come
+  // back (openSignIn, onSignInReturn, setIdentity). Google will not run in the embedded view.
+  nativeGoogle: false,
 };
 /**
  * What the shell said about this phone the last time it announced itself (it re-announces on every
@@ -107,6 +110,7 @@ let onReady = () => {};
 let onNavigate = () => {};
 let onSetBudget = () => {};
 let onSettingsFromPhone = () => {};
+let onSignInReturn = () => {};
 
 /**
  * Run [fn] whenever the app is brought back to the front. Returns an unsubscribe.
@@ -153,15 +157,29 @@ export function shellViewportHeight() {
   return shellViewport;
 }
 
-export function installBridge({ onData, onReady: ready, onNavigate: navigate, onSetBudget: setBudget, onPhoneSettings: phoneSettings } = {}) {
+export function installBridge({
+  onData, onReady: ready, onNavigate: navigate, onSetBudget: setBudget, onPhoneSettings: phoneSettings,
+  onSignInReturn: signInReturn,
+} = {}) {
   if (typeof window === "undefined") return;
   onChange = onData || (() => {});
   onReady = ready || (() => {});
   onNavigate = navigate || (() => {});
   onSetBudget = setBudget || (() => {});
   onSettingsFromPhone = phoneSettings || (() => {});
+  onSignInReturn = signInReturn || (() => {});
 
   window.HabitBridge = {
+    /**
+     * Somebody has come back from Google in the phone's browser: { search } is the address's query,
+     * already cleaned to a bare `?code=…` or `?error=…` by the shell. Handed to the page to finish
+     * the sign-in it started, which is the only thing that holds the secret the code is useless without.
+     */
+    onSignInReturn(json) {
+      const { search } = safeParse(json) || {};
+      if (typeof search === "string" && search) onSignInReturn(search);
+    },
+
     /**
      * The phone's settings on their own (7.11): a moment after announcing, once it has worked out
      * the status line, and when one of its settings pages closes.
@@ -209,6 +227,7 @@ export function installBridge({ onData, onReady: ready, onNavigate: navigate, on
         meTab: !!info.meTab,
         focusHoursLink: !!info.focusHoursLink,
         settingsPages: !!info.settingsPages,
+        nativeGoogle: !!info.nativeGoogle,
         native: true,
       };
       // Not capabilities: what the phone is doing now. Read here for the same reason as above, or
@@ -478,6 +497,23 @@ export function requestSync() {
  */
 export function openHealthApp() {
   return call("openHealthApp", {});
+}
+
+/**
+ * Open Google's sign-in in the phone's own browser. Only where caps().nativeGoogle is true. Returns
+ * false when there is nobody to ask, so the caller can say so rather than leave a button doing nothing.
+ */
+export function openSignIn(url) {
+  return call("openSignIn", { url });
+}
+
+/**
+ * Tell the shell who this phone has just become, after a sign-in changed it. The shell keeps its own
+ * copy of the member id for syncing with no page open, and it wins over this page's at every start,
+ * so without this a sign-in would be quietly undone the next time the app opened.
+ */
+export function setIdentity({ code, memberId, name }) {
+  return call("setIdentity", { code, memberId, name: name || "" });
 }
 
 /** Play a video in the shell's own player. Only offered where caps().video is true. */

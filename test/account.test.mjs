@@ -18,7 +18,7 @@ import { replay } from "../js/habits.js";
 import { ev, METRIC, AT_LEAST, PERIOD } from "../js/schema.js";
 import {
   authorizeUrl, parseCallback, cleanedAddress, newVerifier, challengeFor, sessionFrom, needsRefresh,
-  accountAction, linkResult, outcomeNote, changedIdentity, signInAvailable,
+  accountAction, linkResult, outcomeNote, changedIdentity, signInAvailable, NATIVE_REDIRECT,
 } from "../js/account.js";
 import { settingsModel, searchSettings } from "../js/settings.js";
 
@@ -226,6 +226,14 @@ test("Google sign-in is offered in a browser when it is on, and inside Pause onl
   assert.equal(signInAvailable({ enabled: true, embedded: true, nativeGoogle: true }), true);
   assert.equal(signInAvailable({ enabled: false, embedded: false }), false, "off means off, everywhere");
 });
+test("Pause's link back is spelled exactly as the shell expects it, and is what the address names", () => {
+  // SignIn.kt refuses to open any address whose redirect is not this string, character for character.
+  assert.equal(NATIVE_REDIRECT, "com.pause.breathe://auth");
+  const u = new URL(authorizeUrl({ supabaseUrl: "https://x.supabase.co", redirectTo: NATIVE_REDIRECT, challenge: "abc" }));
+  assert.equal(u.searchParams.get("redirect_to"), NATIVE_REDIRECT);
+  assert.equal(u.pathname, "/auth/v1/authorize");
+});
+
 
 // ---------------------------------------------------------------------------
 // Settings

@@ -18,7 +18,7 @@
 // all", written so that adding one to the shell without adding it here fails here.
 
 import assert from "node:assert/strict";
-import { installBridge, caps, setSheetOpen, shellToday, readPause, readPhoneToday, openPhoneSetting } from "../js/bridge.js";
+import { installBridge, caps, setSheetOpen, shellToday, readPause, readPhoneToday, openPhoneSetting, openSignIn, setIdentity } from "../js/bridge.js";
 
 let passed = 0;
 const failures = [];
@@ -34,7 +34,7 @@ function test(name, fn) {
  * separate repositories that cannot import from each other — which is the whole reason the drift
  * this file catches is possible in the first place.
  */
-const FLAGS = ["healthConnect", "embedded", "focusSettings", "manualSync", "video", "focusHoursLink", "settingsPages"];
+const FLAGS = ["healthConnect", "embedded", "focusSettings", "manualSync", "video", "focusHoursLink", "settingsPages", "nativeGoogle"];
 
 /**
  * Announced, but not a flag — it carries a NAME.
@@ -222,6 +222,36 @@ test("the phone can send its settings on their own, and the page is told", () =>
   globalThis.HabitBridge.onPhoneSettings("junk");
   assert.equal(told, 1, "nonsense changes nothing");
   assert.equal(shellToday().phoneSettings.budgetMinutes, 90);
+});
+
+// Google sign-in (the browser leg inside Pause). The shell opens the browser and hands the link's
+// answer back; the page tells the shell who it became. Each is one narrow call.
+test("a sign-in coming back is handed to the page as a clean query, and only that", () => {
+  const got = [];
+  fakeShell();
+  installBridge({ onSignInReturn: (search) => got.push(search) });
+  globalThis.HabitBridge.onSignInReturn(JSON.stringify({ search: "?code=abcdefgh12345678" }));
+  globalThis.HabitBridge.onSignInReturn(JSON.stringify({ search: "" }));
+  globalThis.HabitBridge.onSignInReturn(JSON.stringify({ search: 5 }));
+  globalThis.HabitBridge.onSignInReturn(JSON.stringify({}));
+  globalThis.HabitBridge.onSignInReturn("junk");
+  assert.deepEqual(got, ["?code=abcdefgh12345678"]);
+});
+
+test("openSignIn and setIdentity reach the shell as JSON, and say false when there is no shell", () => {
+  const calls = fakeShell();
+  assert.equal(openSignIn("https://x.supabase.co/auth/v1/authorize?provider=google"), true);
+  assert.deepEqual(JSON.parse(calls.at(-1)[1]), { url: "https://x.supabase.co/auth/v1/authorize?provider=google" });
+  assert.equal(calls.at(-1)[0], "openSignIn");
+
+  assert.equal(setIdentity({ code: "HABIT-43M9UU", memberId: "m-1", name: "Ivan" }), true);
+  assert.equal(calls.at(-1)[0], "setIdentity");
+  assert.deepEqual(JSON.parse(calls.at(-1)[1]), { code: "HABIT-43M9UU", memberId: "m-1", name: "Ivan" });
+  assert.deepEqual(JSON.parse((setIdentity({ code: "C", memberId: "m" }), calls.at(-1)[1])).name, "", "no name is sent as empty, not undefined");
+
+  delete globalThis.PauseNative;
+  assert.equal(openSignIn("https://x"), false);
+  assert.equal(setIdentity({ code: "C", memberId: "m" }), false);
 });
 
 if (failures.length) {

@@ -87,6 +87,41 @@ test("starting with no sign-in address configured says so instead of navigating 
   assert.equal(r.navigated(), null);
 });
 
+test("a shell that cannot open the browser says so, and leaves no secret behind", async () => {
+  const store = new Map();
+  const sign = makeSignIn({
+    meta: { get: async (k) => (store.has(k) ? store.get(k) : null), set: async (k, v) => { store.set(k, v); } },
+    adapter: {}, identity: async () => ({}), adopt: async () => true,
+    supabaseUrl: "https://x.supabase.co", redirectTo: "com.pause.breathe://auth",
+    navigate: () => false, verifier: () => "V", challenge: async () => "C",
+  });
+  await assert.rejects(() => sign.start(), /open the browser/);
+  assert.equal(store.get("authVerifier"), null, "a sign-in that never left must not wait for a code");
+});
+
+test("inside Pause the address names the app's own link, and the code that comes back finishes it", async () => {
+  const store = new Map();
+  let opened = null;
+  const calls = [];
+  const sign = makeSignIn({
+    meta: { get: async (k) => (store.has(k) ? store.get(k) : null), set: async (k, v) => { store.set(k, v); } },
+    adapter: {
+      exchange: async (code, verifier) => { calls.push(["exchange", code, verifier]); return SESSION_REPLY; },
+      get: async () => ({ code: ROOM, memberId: B, name: "Ivan" }),
+    },
+    identity: async () => ({ code: ROOM, memberId: A, name: "Ivan" }),
+    adopt: async () => true,
+    supabaseUrl: "https://x.supabase.co", redirectTo: "com.pause.breathe://auth",
+    navigate: (u) => { opened = u; }, verifier: () => "V", challenge: async () => "C",
+  });
+  await sign.start();
+  assert.equal(new URL(opened).searchParams.get("redirect_to"), "com.pause.breathe://auth");
+  const outcome = await sign.finish("?code=BACK", "");
+  assert.equal(outcome.kind, "switched", "the same room as somebody else becomes that person");
+  assert.deepEqual(calls[0], ["exchange", "BACK", "V"]);
+  assert.equal(await sign.finish("?code=BACK", ""), null, "and the code is not good a second time");
+});
+
 // ---------------------------------------------------------------------------
 // Coming back
 // ---------------------------------------------------------------------------

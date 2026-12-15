@@ -30,6 +30,14 @@ export function signInAvailable({ enabled, embedded, nativeGoogle }) {
 }
 
 /**
+ * Where Pause's browser sends somebody back to: a link of the app's own, which its manifest hands
+ * straight to the shell. The shell only ever opens a sign-in address that names exactly this (see
+ * SignIn.kt there), so the two have to be spelled the same, here and there, and Supabase's redirect
+ * allow-list has to hold it too.
+ */
+export const NATIVE_REDIRECT = "com.pause.breathe://auth";
+
+/**
  * Where to send somebody to sign in. Supabase hosts the Google handshake and sends them back to
  * [redirectTo] with a one-time `code` in the address — never the tokens themselves, which would
  * otherwise sit in the browser history. [challenge] is the PKCE hash of a secret that stays on this

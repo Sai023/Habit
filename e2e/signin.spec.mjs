@@ -241,3 +241,87 @@ test("a signed-in phone shows who, and signing out forgets it here only", async 
   // It told the service, for this phone only.
   expect(asked("/auth/v1/logout")[0].path).toContain("scope=local");
 });
+
+// ---- Inside Pause ----------------------------------------------------------------------------
+//
+// Google will not run in Pause's embedded view, so the shell opens it in the phone's browser and the
+// browser comes back to the app by a link of its own. A real WebView cannot be had here, so the shell
+// is stood in for: it announces what the real one announces, records what it is asked, and answers
+// the way MainActivity does when the link comes back — by calling onSignInReturn.
+
+test("inside Pause: the browser opens from the shell, the app's own link finishes it, and the shell is told who the phone became", async ({ page }) => {
+  const mine = "99999999-8888-4777-8666-555555555555";
+  await stub(page, { account: { code: ROOM, memberId: IVAN, name: "Ivan" } });
+  // A phone that is already in the room, as the shell's phone is; the stand-in shell comes after, so
+  // the seeding page itself is not "inside Pause".
+  await seedMember(page, mine);
+  await page.addInitScript(({ room, mine }) => {
+    window.__shell = [];
+    window.PauseNative = new Proxy({}, {
+      has: () => true,
+      get: (_, name) => {
+        if (typeof name !== "string") return undefined;
+        if (name === "requestReady") {
+          return () => setTimeout(() => window.HabitBridge.onBridgeReady(JSON.stringify({
+            version: 1, embedded: true, nativeGoogle: true,
+            setup: { url: "https://yoydjgkvumxbaxzfbwvp.supabase.co", key: "k", code: room, memberId: mine, name: "Ivan" },
+          })), 0);
+        }
+        return (json) => window.__shell.push([name, json ? JSON.parse(json) : null]);
+      },
+    });
+  }, { room: ROOM, mine });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("[data-setting='google']").click();
+  await expect(page.locator(".sheet-layer").last()).toContainText("opens in your browser");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+
+  // Handed to the shell, not navigated to: the page stays where it is.
+  const opened = await page.evaluate(() => window.__shell.find((c) => c[0] === "openSignIn"));
+  expect(opened, "the shell was asked to open the browser").toBeTruthy();
+  const url = new URL(opened[1].url);
+  expect(url.pathname).toBe("/auth/v1/authorize");
+  expect(url.searchParams.get("redirect_to")).toBe("com.pause.breathe://auth");
+  expect(url.searchParams.get("provider")).toBe("google");
+  expect(url.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(asked("/auth/v1/authorize")).toHaveLength(0);
+
+  // The browser is back: the shell calls the page with the cleaned query.
+  await page.evaluate(() => window.HabitBridge.onSignInReturn(JSON.stringify({ search: "?code=FAKECODE" })));
+  await expect(note(page)).toContainText("ivan@example.com");
+
+  const exchange = asked("/auth/v1/token");
+  expect(exchange).toHaveLength(1);
+  expect(exchange[0].body.auth_code).toBe("FAKECODE");
+  expect(exchange[0].body.code_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+  // The account says Ivan is a different member from the one this phone was: it becomes him...
+  expect((await held(page)).memberId).toBe(IVAN);
+  // ...and the shell is told, or its copy would win again at the next start.
+  const told = await page.evaluate(() => window.__shell.filter((c) => c[0] === "setIdentity"));
+  expect(told).toHaveLength(1);
+  expect(told[0][1]).toEqual({ code: ROOM, memberId: IVAN, name: "Ivan" });
+});
+
+test("inside Pause: a link coming back that this page never asked for exchanges nothing", async ({ page }) => {
+  await stub(page, { account: null });
+  await seedMember(page, "99999999-8888-4777-8666-555555555555");
+  await page.addInitScript(() => {
+    window.PauseNative = new Proxy({}, {
+      has: () => true,
+      get: (_, name) => (name === "requestReady"
+        ? () => setTimeout(() => window.HabitBridge.onBridgeReady(JSON.stringify({
+          version: 1, embedded: true, nativeGoogle: true,
+          setup: { url: "https://x", key: "k", code: "HABIT-43M9UU", memberId: "99999999-8888-4777-8666-555555555555", name: "Ivan" },
+        })), 0)
+        : () => {}),
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await page.evaluate(() => window.HabitBridge.onSignInReturn(JSON.stringify({ search: "?code=SOMEONE-ELSES" })));
+  await page.waitForTimeout(300);
+  expect(asked("/auth/v1/token"), "no sign-in was started here, so nothing is exchanged").toHaveLength(0);
+});
