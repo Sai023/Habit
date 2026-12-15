@@ -1,0 +1,243 @@
+// signin.spec.mjs — signing in with Google, in a real browser, with Supabase answered by the test.
+//
+// The decisions are tested in test/account.test.mjs and the joins in test/signin.test.mjs. This is
+// the part only a browser can show: that the button is where somebody would look, that the redirect
+// out and the one back through the address bar land in the right place, that the page really does
+// become the person the server says it is, and that a one-time code in the address is spent once.
+//
+// NOTHING here touches the live project. Every request to Supabase is answered by this file, and a
+// request it was not expecting fails the test — so a bug that sent the real thing somewhere real
+// would show up as a red test and not as a row in somebody's database. Google itself is stood in for
+// by the authorize address answering with a redirect straight back.
+
+import { test, expect } from "@playwright/test";
+
+const SUPABASE = "https://yoydjgkvumxbaxzfbwvp.supabase.co";
+const ROOM = "HABIT-43M9UU";
+const IVAN = "11111111-2222-4333-8444-555555555555";
+
+// A service worker would answer config.js from its cache and the switch below would never flip.
+test.use({ serviceWorkers: "block" });
+
+let errors;
+let requests;
+let unexpected;
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "apikey, authorization, content-type, x-client-info",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+};
+const json = (body, status = 200) => ({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+const SESSION = () => ({
+  access_token: "AT-FAKE", refresh_token: "RT-FAKE", token_type: "bearer", expires_in: 3600,
+  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  user: { id: "u-ivan", email: "ivan@example.com", user_metadata: { full_name: "Ivan" } },
+});
+
+/**
+ * Stand in for Supabase and for Google. [account] is what habit_account_get answers (null for an
+ * account that is nobody yet); [back] is where "Google" sends the browser after the authorize hop.
+ */
+async function stub(page, { account = null, back = "/?code=FAKECODE", on = true } = {}) {
+  if (on) {
+    // The switch is off in the shipped config; turn it on for this page only.
+    await page.route("**/js/config.js", async (route) => {
+      const res = await route.fetch();
+      const text = (await res.text()).replace("GOOGLE_SIGN_IN = false", "GOOGLE_SIGN_IN = true");
+      await route.fulfill({ response: res, body: text });
+    });
+  }
+  await page.route(SUPABASE + "/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const body = req.postData() ? JSON.parse(req.postData()) : null;
+    requests.push({ path: url.pathname + url.search, body, auth: req.headers().authorization || "" });
+
+    if (url.pathname === "/auth/v1/authorize") {
+      return route.fulfill({ status: 302, headers: { location: new URL(back, "http://localhost:5174").href } });
+    }
+    if (url.pathname === "/auth/v1/token") return route.fulfill(json(SESSION()));
+    if (url.pathname === "/auth/v1/logout") return route.fulfill({ status: 204, headers: CORS });
+    if (url.pathname === "/rest/v1/rpc/habit_account_get") {
+      return route.fulfill(json(account ? [{ trip_code: account.code, member_id: account.memberId, name: account.name }] : []));
+    }
+    if (url.pathname === "/rest/v1/rpc/habit_account_link") {
+      // Like the real thing: once linked, the next question gets the row.
+      account = { code: body.p_trip_code, memberId: body.p_member_id, name: body.p_name };
+      return route.fulfill(json("linked"));
+    }
+    if (url.pathname === "/rest/v1/rpc/pull_events") return route.fulfill(json([]));
+    if (url.pathname === "/rest/v1/rpc/push_events") return route.fulfill(json(0));
+    unexpected.push(req.method() + " " + url.pathname);
+    return route.fulfill(json({ message: "not expected in this test" }, 599));
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  requests = [];
+  unexpected = [];
+  page.on("pageerror", (err) => { throw new Error(`Uncaught page error: ${err.message}`); });
+  page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
+  await page.setViewportSize({ width: 365, height: 627 });
+});
+
+test.afterEach(() => {
+  expect(unexpected, "requests this test did not expect").toEqual([]);
+  expect(errors, `console errors:\n${errors.join("\n")}`).toEqual([]);
+});
+
+const asked = (path) => requests.filter((r) => r.path.startsWith(path));
+const note = (page) => page.locator(".problem");
+
+/** What this phone believes about itself, read from its own storage. */
+async function held(page) {
+  return page.evaluate(async () => {
+    const { db } = await import("/js/db.js");
+    return { code: await db.getMeta("groupCode"), memberId: await db.getMeta("memberId"), name: await db.getMeta("name"), session: await db.getMeta("authSession") };
+  });
+}
+
+// ---------------------------------------------------------------------------
+
+test("with sign-in off, nothing about Google is on the first screen", async ({ page }) => {
+  await stub(page, { on: false });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Start a group" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("No accounts");
+});
+
+test("a new phone signs in and is the person the account says it is, with no code pasted", async ({ page }) => {
+  await stub(page, { account: { code: ROOM, memberId: IVAN, name: "Ivan" } });
+  await page.goto("/");
+  await expect(page.locator("main")).not.toContainText("No accounts");
+  await page.getByRole("button", { name: /Continue with Google/ }).click();
+
+  // Out to Google and back, and the first screen is gone: this phone is somebody now.
+  await expect(page.getByRole("button", { name: "Start a group" })).toHaveCount(0);
+  await expect(note(page)).toContainText("ivan@example.com");
+  await expect(note(page)).toContainText("back in as Ivan");
+
+  const me = await held(page);
+  expect(me.code).toBe(ROOM);
+  expect(me.memberId, "the member id comes from the server, not a freshly minted one").toBe(IVAN);
+  expect(me.name).toBe("Ivan");
+  expect(me.session.email).toBe("ivan@example.com");
+
+  // It asked who it was, with its own token, and never claimed to be anybody.
+  expect(asked("/rest/v1/rpc/habit_account_get")[0].auth).toBe("Bearer AT-FAKE");
+  expect(asked("/rest/v1/rpc/habit_account_link")).toHaveLength(0);
+  // The one-time code was exchanged with the secret that stayed on this phone, and then spent.
+  const exchange = asked("/auth/v1/token");
+  expect(exchange).toHaveLength(1);
+  expect(exchange[0].body.auth_code).toBe("FAKECODE");
+  expect(exchange[0].body.code_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(new URL(page.url()).searchParams.has("code"), "the code is taken out of the address").toBe(false);
+  // And it went on to read the room it was put in.
+  expect(asked("/rest/v1/rpc/pull_events")[0].body.p_code).toBe(ROOM);
+
+  // A refresh must not try the same code again.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start a group" })).toHaveCount(0);
+  expect(asked("/auth/v1/token")).toHaveLength(1);
+});
+
+test("the address sent to Google carries a challenge and never the secret", async ({ page }) => {
+  await stub(page, { account: null });
+  let authorize = null;
+  page.on("request", (r) => { if (r.url().includes("/auth/v1/authorize")) authorize = new URL(r.url()); });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Continue with Google/ }).click();
+  await expect(note(page)).toContainText("Signed in");
+
+  expect(authorize.searchParams.get("provider")).toBe("google");
+  expect(authorize.searchParams.get("redirect_to")).toBe("http://localhost:5174/");
+  expect(authorize.searchParams.get("code_challenge_method")).toBe("s256");
+  expect(authorize.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(authorize.searchParams.has("code_verifier")).toBe(false);
+  // Signed in but nobody yet: it says what happens next, and links nothing.
+  await expect(note(page)).toContainText("Start or join a group");
+  expect(asked("/rest/v1/rpc/habit_account_link")).toHaveLength(0);
+  await expect(page.getByRole("button", { name: "Start a group" })).toBeVisible();
+  await expect(page.locator("main")).toContainText("Signed in as ivan@example.com");
+});
+
+test("somebody else's ?code= in the address is not exchanged", async ({ page }) => {
+  await stub(page);
+  await page.goto("/?code=not-ours");
+  await expect(page.getByRole("button", { name: "Start a group" })).toBeVisible();
+  expect(asked("/auth/v1/token")).toHaveLength(0);
+});
+
+test("cancelling at Google puts you back where you were, saying so", async ({ page }) => {
+  await stub(page, { back: "/?error=access_denied&error_description=User+cancelled" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Continue with Google/ }).click();
+  await expect(note(page)).toContainText("cancelled");
+  await expect(page.getByRole("button", { name: "Start a group" })).toBeVisible();
+  expect(asked("/auth/v1/token")).toHaveLength(0);
+  expect(new URL(page.url()).search).toBe("");
+});
+
+/** A phone that is already in a group, as Ivan's are: one habit, one person, nothing queued to send. */
+async function seedMember(page, memberId) {
+  await page.goto("/?demo=1");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await page.evaluate(async ({ room, memberId }) => {
+    const { db } = await import("/js/db.js");
+    const S = await import("/js/schema.js");
+    const at = Date.UTC(2026, 9, 1, 4);
+    await db.setMeta("groupCode", room);
+    await db.setMeta("memberId", memberId);
+    await db.setMeta("name", "Ivan");
+    const E = (spec, n) => ({ eventId: "s" + n, ts: at + n, seq: n, author: memberId, ...spec });
+    await db.addEvent(E(S.ev.member(memberId, "Ivan"), 1));
+    await db.addEvent(E(S.ev.habit("steps", { name: "Steps", tz: "Africa/Johannesburg", scored: true, period: S.PERIOD.DAY, metric: S.METRIC.STEPS, direction: S.AT_LEAST, target: 10000 }), 2));
+  }, { room: ROOM, memberId });
+}
+
+test("an existing member links their Google account from Settings, and nothing about who they are changes", async ({ page }) => {
+  const mine = "99999999-8888-4777-8666-555555555555";
+  await stub(page, { account: null });
+  await seedMember(page, mine);
+  await page.goto("/");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("[data-setting='google']").click();
+  await expect(page.getByRole("heading", { name: "Google account" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+
+  await expect(note(page)).toContainText("saved to your Google account");
+  const link = asked("/rest/v1/rpc/habit_account_link");
+  expect(link).toHaveLength(1);
+  expect(link[0].body).toEqual({ p_trip_code: ROOM, p_member_id: mine, p_name: "Ivan" });
+  expect((await held(page)).memberId, "linking must not change who the phone is").toBe(mine);
+});
+
+test("a signed-in phone shows who, and signing out forgets it here only", async ({ page }) => {
+  const mine = "99999999-8888-4777-8666-555555555555";
+  await stub(page, { account: { code: ROOM, memberId: mine, name: "Ivan" } });
+  await seedMember(page, mine);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("[data-setting='google']").click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(note(page)).toContainText("already linked");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator("[data-setting='google']")).toContainText("Signed in");
+  await page.locator("[data-setting='google']").click();
+  await expect(page.locator(".sheet-layer").last()).toContainText("ivan@example.com");
+  await page.getByRole("button", { name: "Sign out on this phone" }).click();
+
+  await expect(note(page)).toContainText("Signed out");
+  expect((await held(page)).session).toBeNull();
+  expect((await held(page)).memberId, "signing out leaves the person alone").toBe(mine);
+  // It told the service, for this phone only.
+  expect(asked("/auth/v1/logout")[0].path).toContain("scope=local");
+});

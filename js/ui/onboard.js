@@ -8,6 +8,7 @@
 import { el, render } from "../dom.js";
 import { createGroup, joinGroup, setupCode, ensureBindings } from "../store.js";
 import { normalizeGroupCode } from "../id.js";
+import { WHY } from "./accountsheet.js";
 import { METRIC, AT_LEAST, AT_MOST, AGGREGATE, VISIBILITY, PERIOD } from "../schema.js";
 
 /**
@@ -99,7 +100,12 @@ const STARTERS = [
   },
 ];
 
-export function renderOnboard(root, { onComplete, initialJoinCode } = {}) {
+/**
+ * [google] is how this page offers Google sign-in: { available, signedIn, email, start }. Absent or
+ * not available, nothing about it is drawn and this screen is exactly what it was.
+ */
+export function renderOnboard(root, { onComplete, initialJoinCode, google = null } = {}) {
+  const offerGoogle = !!(google && google.available);
   // The creator's current zone, pinned from here on. Reading it live would let a trip stretch a
   // day and hand somebody two chances at the same streak.
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -134,11 +140,21 @@ export function renderOnboard(root, { onComplete, initialJoinCode } = {}) {
   function welcome() {
     return el("div.empty",
       el("h1", "Show up together"),
-      el("p", "A habit tracker for one small group of friends. No accounts — the group code is the key."),
+      el("p", offerGoogle
+        ? "A habit tracker for one small group of friends. Sign in with Google to get back to your group on any phone, or use a group code."
+        : "A habit tracker for one small group of friends. No accounts — the group code is the key."),
       el("div.stack-btn",
         el("button.tap", { onclick: () => go("create") }, "Start a group"),
         el("button.ghost", { onclick: () => go("join") }, "Join with a code"),
+        // Somebody who is already in a group arrives here on a new phone or after a reinstall. This
+        // is for them: it asks the server who they are instead of making them a second person.
+        offerGoogle && !google.signedIn
+          ? el("button.ghost.google-in", { onclick: () => google.start() }, "Continue with Google")
+          : null,
       ),
+      offerGoogle && google.signedIn
+        ? el("p.note-inline", "Signed in" + (google.email ? " as " + google.email : "") + ". Start or join a group and it is linked to your Google account automatically.")
+        : null,
       el("button.link", { onclick: () => { location.search = "?demo=1"; } }, "Look around with example data first"),
     );
   }
@@ -293,6 +309,14 @@ export function renderOnboard(root, { onComplete, initialJoinCode } = {}) {
   function share() {
     return el("div.form",
       el("h1", "You're in"),
+      // Offered here, once you ARE somebody, because this is the moment there is a person to link.
+      // The same sentence Settings uses, so it is never explained two different ways.
+      offerGoogle && !google.signedIn
+        ? el("div.codebox",
+            el("div.codebox-label", "Keep your place on any phone"),
+            el("p.codebox-note", WHY),
+            el("button.tap", { onclick: () => google.start() }, "Continue with Google"))
+        : null,
       el("p.lede", "Two codes, and they do different jobs."),
 
       el("div.codebox.private",

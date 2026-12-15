@@ -18,7 +18,8 @@ import { installBridge, caps, isNative, setSyncConfig, onAppResume, shellToday }
 import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_SIGN_IN } from "./config.js";
+import { signInAvailable, outcomeNote, changedIdentity, cleanedAddress } from "./account.js";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -568,6 +569,7 @@ function settingsData() {
   return {
     state: ctx.state, me: ctx.me, today: ctx.today, caps: caps(),
     phone: shellToday().phoneSettings, pause: shellToday().pause,
+    account: accountState,
   };
 }
 
@@ -597,7 +599,7 @@ async function openSettingsScreen() {
       actions: {
         goals: onEditGoals, invite: onInvite, merge: onMergeMember,
         travel: onTravel, seasons: onSeasons, scoring: onScoring,
-        screens: () => onToggleV2(false), me: () => onTab("me"), phone: onPhoneSetting,
+        screens: () => onToggleV2(false), me: () => onTab("me"), phone: onPhoneSetting, account: onAccount,
       },
       onClosed: () => { settingsScreen = null; refresh(); },
     });
@@ -1113,6 +1115,104 @@ function tellShell(state, memberId, code) {
   });
 }
 
+// ---- Google sign-in ----------------------------------------------------------------------------
+//
+// Off until config.js says so, and off inside Pause until the shell can sign in with Google itself
+// (Google will not run its sign-in in an embedded WebView). Where it is off nothing below runs, and
+// no screen mentions it. See account.js for the decisions and signin.js for the doing.
+
+const googleOn = () => signInAvailable({ enabled: GOOGLE_SIGN_IN, embedded: caps().embedded, nativeGoogle: caps().nativeGoogle });
+
+let signer = null;
+async function signIn() {
+  if (!signer) {
+    const { browserSignIn } = await import("./signin.js");
+    signer = await browserSignIn();
+  }
+  return signer;
+}
+
+/** What Settings and onboarding show about the account: { available, signedIn, email }. */
+let accountState = { available: false, signedIn: false, email: "" };
+async function refreshAccountState() {
+  if (isDemo || !googleOn()) { accountState = { available: false, signedIn: false, email: "" }; return accountState; }
+  const status = await (await signIn()).status();
+  accountState = { available: true, signedIn: status.signedIn, email: status.email };
+  return accountState;
+}
+
+/** What to say about a sign-in that has finished, in the colour that fits how it went. */
+function tellOutcome(outcome) {
+  const text = outcomeNote(outcome);
+  if (!text) return;
+  const bad = ["error", "taken", "expired", "other-room"].includes(outcome.kind);
+  if (bad) showProblem(text); else showNote(text);
+}
+
+/**
+ * The page has just loaded: is this somebody coming back from Google? Runs before anything is
+ * drawn, because a restored identity changes whether there is a group to show at all. The check on
+ * the address is only to avoid opening storage on every ordinary load.
+ */
+async function finishSignIn() {
+  if (isDemo || !googleOn()) return;
+  if (!/[?&#](code|error)=/.test(location.search + location.hash)) return;
+  try {
+    const outcome = await (await signIn()).finish(location.search, location.hash);
+    if (!outcome) return;
+    // Taken out of the address so a refresh does not try the same one-time code again.
+    history.replaceState(null, "", cleanedAddress(location.pathname, location.search, location.hash));
+    if (changedIdentity(outcome)) lastShellConfig = "";
+    tellOutcome(outcome);
+  } catch (err) {
+    console.warn("[sign-in]", err);
+    showProblem("Couldn't finish signing in. " + (err && err.message ? err.message : err));
+  }
+}
+
+/**
+ * A phone that is signed in and in a group, but not yet linked, gets linked. Quiet: this can only
+ * ever remember who somebody is, never move a phone to somebody else, so it needs no question.
+ */
+async function linkQuietly() {
+  if (isDemo || !googleOn()) return;
+  try {
+    const s = await signIn();
+    if (!(await s.status()).signedIn) return;
+    const outcome = await s.ensureLinked();
+    // Said once, when it first goes wrong, rather than on every start of the app.
+    if (outcome.kind === "taken") tellOutcome(outcome);
+    await refreshAccountState();
+  } catch (err) {
+    console.warn("[sign-in]", err);
+  }
+}
+
+/** What onboarding needs to draw its Google buttons, or null where there are none. */
+async function googleOffer() {
+  if (!googleOn()) return null;
+  const state = await refreshAccountState();
+  const s = await signIn();
+  return { ...state, start: guard("sign-in", () => s.start()) };
+}
+
+const onAccount = guard("account", async () => {
+  if (demoBlocked()) return;
+  const s = await signIn();
+  const status = await s.status();
+  const { openAccountSheet } = await import("./ui/accountsheet.js");
+  openAccountSheet(document.body, {
+    status, v2: ui.v2,
+    onSignIn: guard("sign-in", () => s.start()),
+    onSignOut: guard("sign-out", async () => {
+      await s.signOut();
+      await refreshAccountState();
+      updateSettings();
+      showNote("Signed out on this phone.");
+    }),
+  });
+});
+
 async function showOnboard() {
   const { renderOnboard } = await import("./ui/onboard.js");
   const { decodeInvite } = await import("./setup-code.js");
@@ -1122,11 +1222,14 @@ async function showOnboard() {
   const invite = inviteParam ? decodeInvite(inviteParam) : null;
   renderOnboard(root, {
     initialJoinCode: invite ? invite.code : undefined,
+    google: await googleOffer(),
     onComplete: async (opts = {}) => {
       if (opts.bindAfterSync) { bindOnNextSync = true; pendingGoals = true; }
       // Sync starts while the share screen is still up, so the group exists on the server by the
       // time anyone acts on the code — but the screen stays put until they say they are done.
       await startSync();
+      // A signed-in person who has just started or joined a group is somebody now: link them.
+      await linkQuietly();
       if (!opts.done) return;
       onboarding = false;
       // A joiner picks their habits and targets next. By the time they have read the two codes the
@@ -1227,8 +1330,11 @@ async function boot() {
     await adoptIdentity(handover);
   }
 
+  await finishSignIn();
+  await refreshAccountState();
   await refresh();
   await startSync();
+  await linkQuietly();
 }
 
 // Before boot, and outside it. If a bad build is what stopped the app starting, the machinery

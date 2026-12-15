@@ -26,3 +26,8 @@ export const SUPABASE_URL = "https://yoydjgkvumxbaxzfbwvp.supabase.co";
 export const SUPABASE_ANON_KEY = "sb_publishable_UZKTY0NhHnkuTSRAo7bcoQ_SGjoTcag";
 
 export const cloudConfigured = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+// Sign in with Google. OFF until the Supabase side is set up (see the "Dashboard steps" at the foot of
+// supabase/accounts.sql): until then there is no button anywhere and the app behaves exactly as
+// before. Flipping it on without the dashboard steps would only send people to an error page.
+export const GOOGLE_SIGN_IN = false;

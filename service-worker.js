@@ -26,7 +26,7 @@
 // version moves on its own.
 
 // GEN:VERSION-START — content hash of SHELL, written by scripts/gen-sw-shell.mjs
-const CACHE_VERSION = "goalbuddy-278a880d021f";
+const CACHE_VERSION = "goalbuddy-b7bea8fff286";
 // GEN:VERSION-END
 
 const SHELL = [
@@ -35,6 +35,8 @@ const SHELL = [
   "./index.html",
   "./css/app.css",
   "./fonts/manrope.ttf",
+  "./js/account-adapter.js",
+  "./js/account.js",
   "./js/activity.js",
   "./js/app.js",
   "./js/awards.js",
@@ -80,6 +82,7 @@ const SHELL = [
   "./js/sessionv2.js",
   "./js/settings.js",
   "./js/setup-code.js",
+  "./js/signin.js",
   "./js/store.js",
   "./js/summary.js",
   "./js/sync-adapter.js",
@@ -87,6 +90,7 @@ const SHELL = [
   "./js/today.js",
   "./js/todayv2.js",
   "./js/tracking.js",
+  "./js/ui/accountsheet.js",
   "./js/ui/awardsv2sheet.js",
   "./js/ui/boardv2.js",
   "./js/ui/cardorder.js",

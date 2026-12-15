@@ -37,7 +37,7 @@ const shorten = (text, n = 30) => {
 /**
  * [data] is settingsModel's input: { state, me, today, caps, phone, pause }.
  * [actions]: goals(habitId|null), invite(), merge(from, into), travel(), seasons(), scoring(),
- * screens(), me(), phone(page).
+ * screens(), me(), phone(page), account().
  * Returns { update(data), close }.
  */
 export function openSettingsSheet(host, { data, actions, onClosed }) {
@@ -98,6 +98,7 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
       case "goals": actions.goals(null); return;
       case "phone": actions.phone(action.page); return;
       case "invite": actions.invite(); return;
+      case "account": actions.account(); return;
       case "travel": actions.travel(); return;
       case "seasons": actions.seasons(); return;
       case "scoring": actions.scoring(); return;

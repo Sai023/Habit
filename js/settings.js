@@ -158,8 +158,9 @@ function insideRows(inApp, habits) {
  *
  * [caps] is bridge.js's caps(); [phone] is readPhoneSettings of what the phone last sent, or null;
  * [pause] is its Pause status. Outside the app there is nothing about the phone at all.
+ * [account] is { available, signedIn } for Google sign-in, or null where there is none.
  */
-export function settingsModel({ state, me, today, caps = {}, phone = null, pause = null }) {
+export function settingsModel({ state, me, today, caps = {}, phone = null, pause = null, account = null }) {
   const inApp = !!caps.embedded;
   const set = inApp ? phone : null;
   const from = (key) => (set ? set[key] : null);
@@ -207,6 +208,18 @@ export function settingsModel({ state, me, today, caps = {}, phone = null, pause
         { value: onOff(from("groupMoments")), keywords: ["notification", "mute", "silence"] }),
     ]);
   }
+
+  // Only where Google sign-in is on and can run (account.available); everywhere else this section
+  // is empty and, like any empty section, not drawn.
+  section("account", "Account", [
+    account && account.available
+      ? row("google", "Google account", account.signedIn ? "Your place follows you to any phone" : "Keeps your place on any phone", { kind: "account" },
+        {
+          value: account.signedIn ? "Signed in" : "Not set up", off: !account.signedIn,
+          keywords: ["sign in", "login", "log in", "gmail", "google", "email", "new phone", "reinstall", "lost my phone", "switch phone", "account", "sign out", "log out"],
+        })
+      : null,
+  ]);
 
   section("group", "Group", [
     row("people", "People", twice ? "Someone looks to be here twice" : "Everyone in the group", { kind: "people" },
