@@ -143,10 +143,14 @@ grant execute on function public.habit_account_unlink() to authenticated;
 --
 -- 3. Supabase -> Authentication -> URL Configuration:
 --    * Site URL: https://habit-six-inky.vercel.app
---    * Redirect URLs: add https://habit-six-inky.vercel.app/  (and http://localhost:5173/ if you want
---      to try it from the dev server), and  com.pause.breathe://auth  for Pause. That second one is
---      the link the phone's browser uses to come back to the app; without it Supabase falls back to
---      the Site URL and the browser stays on the web page.
+--    * Redirect URLs: add  com.pause.breathe://auth  for Pause. It is the link the phone's browser
+--      uses to come back to the app; without it Supabase falls back to the Site URL and the browser
+--      stays on the web page. (The website's own address needs no entry: Supabase always allows the
+--      Site URL's own address. Add http://localhost:5173/ if you want to try it from the dev server.)
+--      ONE ADDRESS PER "Add URL", typed or pasted alone. The box is one line, so two addresses pasted
+--      together are joined into one wrong one (https://habit-six-inky.vercel.app/com.pause.breathe://auth),
+--      which looks right in the list and matches nothing. After saving, run
+--      node scripts/check-signin-setup.mjs: it says whether Pause's address is really allowed.
 --
 -- 4. Only then set GOOGLE_SIGN_IN = true in js/config.js and ship. Until it is true the app shows no
 --    Google button and behaves exactly as before.

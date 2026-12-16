@@ -65,11 +65,15 @@ To see which dashboard steps are done, and which are not, without signing anybod
 node scripts/check-signin-setup.mjs
 ```
 
-It is read-only and names the one thing to fix. It exists because a missed step does not fail loudly.
-With `com.pause.breathe://auth` missing from the Redirect URLs, Supabase does not refuse the sign-in:
+It is read-only and names the one thing to fix. It exists because a missed step does not fail loudly:
+with `com.pause.breathe://auth` missing from the Redirect URLs, Supabase does not refuse the sign-in,
 it quietly sends the browser to the website with `?code=` on the end, and the person ends up looking at
-the web app in their browser instead of being taken back into Pause. It is easy to take for the app
+the web app in their browser instead of being taken back into Pause. That is easy to take for the app
 breaking, and it is a setting, not a bug.
+
+A wrong step looks right, too. The Redirect URLs box takes one address, so two pasted together are
+saved as one (`https://habit-six-inky.vercel.app/com.pause.breathe://auth`), which shows in the list
+and matches nothing. That is how it went the first time: add Pause's address on its own.
 
 ## How it was tested
 
