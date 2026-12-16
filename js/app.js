@@ -19,7 +19,10 @@ import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_SIGN_IN } from "./config.js";
-import { signInAvailable, outcomeNote, changedIdentity, cleanedAddress, NATIVE_REDIRECT } from "./account.js";
+import {
+  signInAvailable, outcomeNote, changedIdentity, cleanedAddress, NATIVE_REDIRECT,
+  inviteToSignIn, askedFrom, askedAfterLater, askedAfterSignOut,
+} from "./account.js";
 
 const root = document.getElementById("app");
 const params = new URLSearchParams(location.search);
@@ -100,6 +103,7 @@ function paint() {
     // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
     // an older shell or a browser, which is not the same as off).
     v2: ui.v2, meIsTab: !!caps().meTab, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
+    signInInvite: signInInviteForToday(),
   });
   updateSettings();
 }
@@ -1138,9 +1142,48 @@ let accountState = { available: false, signedIn: false, email: "" };
 async function refreshAccountState() {
   if (isDemo || !googleOn()) { accountState = { available: false, signedIn: false, email: "" }; return accountState; }
   const status = await (await signIn()).status();
+  // Read before `available` turns true, so a phone that has put the line off never sees it for the
+  // length of one first paint.
+  if (!inviteLoaded) { inviteLoaded = true; inviteAsked = askedFrom(await storedAsked()); }
   accountState = { available: true, signedIn: status.signedIn, email: status.email };
   return accountState;
 }
+
+// ---- asking people to sign in ----
+//
+// Today carries one quiet line that asks, and account.js decides when (see inviteToSignIn). What
+// this phone has answered is kept on this phone, like the sign-in itself: a reinstall asks again,
+// which is the moment it is most worth asking.
+
+const INVITE_KEY = "signInAsked";
+let inviteAsked = { count: 0, last: 0 };
+let inviteLoaded = false;
+
+async function storedAsked() {
+  const { db } = await import("./db.js");
+  return db.getMeta(INVITE_KEY, null);
+}
+
+async function keepAsked(next) {
+  inviteAsked = next;
+  const { db } = await import("./db.js");
+  await db.setMeta(INVITE_KEY, next);
+}
+
+/** What the v2 Today needs to draw the line, or null while there should not be one. */
+function signInInviteForToday() {
+  if (!ctx || ctx.demo || !ui.v2) return null;
+  const ask = inviteToSignIn({
+    available: accountState.available, signedIn: accountState.signedIn, asked: inviteAsked, now: Date.now(),
+  });
+  return ask ? { onOpen: onAccount, onLater: onInviteLater } : null;
+}
+
+/** "Not now": the line goes, and comes back in a few days, up to a point. */
+const onInviteLater = guard("the sign-in line", async () => {
+  await keepAsked(askedAfterLater(inviteAsked, Date.now()));
+  paint();
+});
 
 /** What to say about a sign-in that has finished, in the colour that fits how it went. */
 function tellOutcome(outcome) {
@@ -1193,6 +1236,7 @@ async function finishNativeSignIn(search) {
       lastShellConfig = "";
     }
     await refreshAccountState();
+    paint();
     tellOutcome(outcome);
     if (changedIdentity(outcome)) { await refresh(); await startSync(); }
     updateSettings();
@@ -1238,7 +1282,10 @@ const onAccount = guard("account", async () => {
     onSignIn: guard("sign-in", () => s.start()),
     onSignOut: guard("sign-out", async () => {
       await s.signOut();
+      // Done on purpose, so the line does not turn up again the next morning.
+      await keepAsked(askedAfterSignOut(Date.now()));
       await refreshAccountState();
+      paint();
       updateSettings();
       showNote("Signed out on this phone.");
     }),

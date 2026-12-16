@@ -127,6 +127,12 @@
 .v2-line > span:first-of-type { flex: 1; min-width: 0; }
 .v2-line-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
 .v2-line-go { flex: none; color: var(--dim); display: grid; }
+/* The invitation to sign in: the line is one button and the cross another. The cross is 40px to hit
+   with a thumb, pulled back into the line's own height so asking does not make the line taller. */
+.v2-line.is-invite { gap: 2px; }
+.v2-invite-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; color: inherit; padding: 0; }
+.v2-invite-main > span:first-of-type { flex: 1; min-width: 0; }
+.v2-invite-x { flex: none; width: 40px; height: 40px; margin: -11px -10px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--dim); }
 
 .v2-dial-wrap { display: flex; justify-content: center; margin-top: 20px; transition: opacity 200ms ease; }
 .v2-dial-wrap.is-faded { opacity: 0.35; }

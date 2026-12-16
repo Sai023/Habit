@@ -18,7 +18,7 @@ import { travelPeriod, isTracking, rawDayStatus, EXEMPT } from "../habits.js";
 import { PAUSE_METRICS, METRIC } from "../schema.js";
 import { nudgesForMe } from "../moments.js";
 import {
-  dayTitle, headerSub, weekStanding, pauseAlert, syncAlert, awayLine, rowFace, primaryAction,
+  dayTitle, headerSub, weekStanding, pauseAlert, syncAlert, awayLine, inviteLine, rowFace, primaryAction,
   restLine, dialLabel,
 } from "../todayv2.js";
 
@@ -33,6 +33,7 @@ function icon(kind, size = 20) {
   }
   const shapes = {
     check: [["polyline", { points: "20 6 9 17 4 12" }]],
+    close: [["line", { x1: 6, y1: 6, x2: 18, y2: 18 }], ["line", { x1: 18, y1: 6, x2: 6, y2: 18 }]],
     chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
     alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["line", { x1: 12, y1: 9, x2: 12, y2: 13 }], ["line", { x1: 12, y1: 17, x2: 12.01, y2: 17 }]],
     grip: [["circle", { cx: 9, cy: 6, r: 1 }], ["circle", { cx: 15, cy: 6, r: 1 }], ["circle", { cx: 9, cy: 12, r: 1 }], ["circle", { cx: 15, cy: 12, r: 1 }], ["circle", { cx: 9, cy: 18, r: 1 }], ["circle", { cx: 15, cy: 18, r: 1 }]],
@@ -116,12 +117,23 @@ function notices(ctx, view) {
   const trip = awayLine(away, ctx.today, still);
   // Somebody nudged you, while what they nudged you about is still open. See moments.js.
   const nudge = nudgesForMe(ctx.state, ctx.me, ctx.today, (view.waitingOn || []).map((w) => w.habitId));
-  if (!sync && !trip && !nudge) return null;
+  // Whether to ask somebody to sign in is app.js's call (account.js decides); this only draws it.
+  const invite = ctx.signInInvite ? inviteLine() : null;
+  if (!sync && !trip && !nudge && !invite) return null;
   return el("div.v2-notes",
     sync ? el("div.v2-line.is-warn", { role: "status" }, el("i.v2-line-dot"), el("span", el("b", sync.title), "  " + sync.sub)) : null,
     nudge ? el("div.v2-line.is-nudge", { role: "status" }, el("i.v2-line-dot"), el("span", el("b", nudge.title), "  " + nudge.sub)) : null,
     trip ? el("button.v2-line", { type: "button", onclick: () => ctx.onTravel && ctx.onTravel() },
       el("span", el("b", trip.title), "  " + trip.sub), el("span.v2-line-go", icon("chevron", 16))) : null,
+    // Two buttons, because they answer differently: the line opens the Google account sheet, where
+    // the reasons and the one button are, and the cross puts the question away for a few days.
+    invite ? el("div.v2-line.is-nudge.is-invite",
+      el("button.v2-invite-main", { type: "button", onclick: () => ctx.signInInvite.onOpen() },
+        el("i.v2-line-dot"),
+        el("span", el("b", invite.title), "  " + invite.sub),
+        el("span.v2-line-go", icon("chevron", 16))),
+      el("button.v2-invite-x", { type: "button", "aria-label": "Not now", onclick: () => ctx.signInInvite.onLater() }, icon("close", 16)),
+    ) : null,
   );
 }
 

@@ -326,3 +326,147 @@ test("inside Pause: a link coming back that this page never asked for exchanges 
   await page.waitForTimeout(300);
   expect(asked("/auth/v1/token"), "no sign-in was started here, so nothing is exchanged").toHaveLength(0);
 });
+
+// ---- The invitation on Today -----------------------------------------------------------------
+//
+// Signing in is what stops a person becoming two or three, so Today asks, once, in a quiet line. The
+// decisions (when, how often, never after sign-out) are tested in test/account.test.mjs; this is the
+// part a browser shows: the line is there for the phone that should get it, it opens the right sheet,
+// "Not now" puts it away across a reload, and nothing is asked of a phone that has answered or cannot.
+
+const MINE = "99999999-8888-4777-8666-555555555555";
+const invite = (page) => page.locator(".v2-invite-main");
+const DAY_MS = 86_400_000;
+
+/** The sign-in asking as this phone holds it, and a way to wind it back as if days had passed. */
+const askedNow = (page) => page.evaluate(async () => (await import("/js/db.js")).db.getMeta("signInAsked", null));
+const daysLater = (page, days) => page.evaluate(async (ms) => {
+  const { db } = await import("/js/db.js");
+  const a = await db.getMeta("signInAsked", null);
+  await db.setMeta("signInAsked", { ...a, last: a.last - ms });
+}, days * DAY_MS);
+
+/** The shell, stood in for as above, announcing (or not) that it can open the browser for Google. */
+async function standInShell(page, { nativeGoogle }) {
+  await page.addInitScript(({ room, mine, nativeGoogle }) => {
+    window.PauseNative = new Proxy({}, {
+      has: () => true,
+      get: (_, name) => (name === "requestReady"
+        ? () => setTimeout(() => window.HabitBridge.onBridgeReady(JSON.stringify({
+          version: 1, embedded: true, ...(nativeGoogle ? { nativeGoogle: true } : {}),
+          setup: { url: "https://x", key: "k", code: room, memberId: mine, name: "Ivan" },
+        })), 0)
+        : () => {}),
+    });
+  }, { room: ROOM, mine: MINE, nativeGoogle });
+}
+
+test("a phone in a group that has not signed in is invited from Today, and the line opens the Google sheet", async ({ page }) => {
+  await stub(page, { account: null });
+  await seedMember(page, MINE);
+  await page.goto("/");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+
+  await expect(invite(page)).toContainText("Sign in with Google");
+  await expect(invite(page)).toContainText("Keeps your place on any phone.");
+  // An invitation, not a fault: the amber dot is for faults.
+  await expect(page.locator(".v2-line.is-invite")).toHaveClass(/is-nudge/);
+
+  await invite(page).click();
+  await expect(page.getByRole("heading", { name: "Google account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  // Looking is not answering: nothing was sent anywhere and nothing was recorded as put off.
+  expect(asked("/auth/v1/authorize")).toHaveLength(0);
+  expect(await askedNow(page)).toBeNull();
+});
+
+test("'Not now' puts the line away across a reload, brings it back after three days, and stops after the third", async ({ page }) => {
+  await stub(page, { account: null });
+  await seedMember(page, MINE);
+  await page.goto("/");
+  await expect(invite(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(invite(page)).toHaveCount(0);
+  expect((await askedNow(page)).count).toBe(1);
+  await page.reload();
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page), "still away after a reload").toHaveCount(0);
+
+  await daysLater(page, 3);
+  await page.reload();
+  await expect(invite(page), "back on the third day").toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  expect((await askedNow(page)).count).toBe(2);
+
+  await daysLater(page, 3);
+  await page.reload();
+  await expect(invite(page)).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  expect((await askedNow(page)).count).toBe(3);
+
+  await daysLater(page, 400);
+  await page.reload();
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page), "put off three times is the end of it").toHaveCount(0);
+  // Settings still has it, for whoever changes their mind.
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator("[data-setting='google']")).toBeVisible();
+});
+
+test("signing in takes the line away, and signing out on purpose does not bring it back", async ({ page }) => {
+  await stub(page, { account: { code: ROOM, memberId: MINE, name: "Ivan" } });
+  await seedMember(page, MINE);
+  await page.goto("/");
+  await expect(invite(page)).toBeVisible();
+
+  await invite(page).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(note(page)).toContainText("already linked");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page), "signed in: nothing left to ask").toHaveCount(0);
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("[data-setting='google']").click();
+  await page.getByRole("button", { name: "Sign out on this phone" }).click();
+  await expect(note(page)).toContainText("Signed out");
+  await expect(invite(page), "signed out on purpose is an answer").toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page)).toHaveCount(0);
+});
+
+test("nobody is invited where it would lead nowhere: switch off, the demo, or a Pause too old to open the browser", async ({ page }) => {
+  // The switch off.
+  await stub(page, { account: null, on: false });
+  await seedMember(page, MINE);
+  await page.goto("/");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page)).toHaveCount(0);
+
+  // The demo, which is example data and has nobody to sign in.
+  await page.goto("/?demo=1");
+  await expect(page.locator(".v2-dial")).toBeVisible();
+  await expect(invite(page)).toHaveCount(0);
+});
+
+test("inside an older Pause there is no line, and inside one that can open the browser there is", async ({ browser }) => {
+  for (const [nativeGoogle, shown] of [[false, false], [true, true]]) {
+    const context = await browser.newContext({ viewport: { width: 365, height: 627 }, serviceWorkers: "block" });
+    const page = await context.newPage();
+    try {
+      await stub(page, { account: null });
+      await seedMember(page, MINE);
+      await standInShell(page, { nativeGoogle });
+      await page.goto("/");
+      await expect(page.locator(".v2-dial")).toBeVisible();
+      if (shown) await expect(invite(page)).toBeVisible();
+      else {
+        await page.waitForTimeout(300);
+        await expect(invite(page), "a Pause that cannot open the browser must not offer a sign-in").toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});

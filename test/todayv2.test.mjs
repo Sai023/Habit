@@ -11,7 +11,7 @@ import { dayView } from "../js/dayview.js";
 import { explainDay } from "../js/explain.js";
 import { value } from "../js/ui/format.js";
 import {
-  dayTitle, headerSub, weekStanding, pauseAlert, syncAlert, awayLine, rowFace, primaryAction,
+  dayTitle, headerSub, weekStanding, pauseAlert, syncAlert, awayLine, inviteLine, rowFace, primaryAction,
   restLine, dialLabel, scoreMeters, scoreHeadline, bonusNote,
 } from "../js/todayv2.js";
 
@@ -184,6 +184,16 @@ test("the bonus line names who earned it, and is silent with none", () => {
   const two = bonusNote({ bonus: 4, bonusFrom: ["Steps", "Locked apps", "Steps"] }, { bonus: { withheld: 2 } });
   assert.ok(two.text.startsWith("You beat your Steps and Locked apps targets."));
   assert.ok(two.text.includes("2 more is held back"));
+});
+
+// The invitation to sign in with Google. Whether to show it is account.js's (and tested there); this
+// is what it says. It has to match the Settings row it stands for, and it must be short enough to
+// share a line with a chevron and a cross on a 365px phone.
+test("the sign-in line says what it is and what it does for you, in Settings' own words", () => {
+  const line = inviteLine();
+  assert.equal(line.title, "Sign in with Google");
+  assert.equal(line.sub, "Keeps your place on any phone.");
+  assert.ok((line.title + "  " + line.sub).length <= 60, "two short lines at most, beside two buttons");
 });
 
 function pick(f) {

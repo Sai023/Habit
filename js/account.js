@@ -29,6 +29,56 @@ export function signInAvailable({ enabled, embedded, nativeGoogle }) {
   return !!enabled && (!embedded || !!nativeGoogle);
 }
 
+// ---- asking ------------------------------------------------------------------
+//
+// Signing in is what stops a person turning into two or three, and it only works for somebody who
+// has done it. So Today asks — once in a quiet line, not a pop-up, because the app already opens on
+// level-ups and notices and a question on top of those is how people learn to swipe everything away.
+// It asks until it is answered or has been put off three times, and then it leaves it to Settings.
+
+/** How many times the line asks: every "Not now" counts, and the third is the last. */
+export const INVITE_ASKS = 3;
+/** How long a "Not now" holds before the line comes back. */
+export const INVITE_QUIET_MS = 3 * 86_400_000;
+
+/**
+ * What storage held about the asking, made safe: { count, last }. [count] is how many times the line
+ * has been put off (0 to INVITE_ASKS) and [last] when, in ms. Anything else in storage — nothing, a
+ * string, a negative number — reads as never asked.
+ */
+export function askedFrom(raw) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const count = Number.isInteger(o.count) && o.count > 0 ? Math.min(o.count, INVITE_ASKS) : 0;
+  const last = Number.isFinite(o.last) && o.last > 0 ? o.last : 0;
+  return { count, last };
+}
+
+/**
+ * Whether Today should invite this person to sign in with Google.
+ *
+ * Only where it can be answered ([available], which is false inside a Pause too old to open the
+ * browser) and not for somebody who already has. Never asked: yes. Put off: not again for
+ * INVITE_QUIET_MS. Put off INVITE_ASKS times: never again. A moment in the future is a clock that
+ * was wrong and has since been put right, and it must not keep the line away for a year.
+ */
+export function inviteToSignIn({ available, signedIn, asked, now }) {
+  if (!available || signedIn) return false;
+  const a = askedFrom(asked);
+  if (a.count >= INVITE_ASKS) return false;
+  if (a.count === 0) return true;
+  return a.last > now || now - a.last >= INVITE_QUIET_MS;
+}
+
+/** The asking after "Not now". */
+export function askedAfterLater(asked, now) {
+  return { count: Math.min(INVITE_ASKS, askedFrom(asked).count + 1), last: now };
+}
+
+/** Signing out is an answer: whoever did it on purpose is not asked again. */
+export function askedAfterSignOut(now) {
+  return { count: INVITE_ASKS, last: now };
+}
+
 /**
  * Where Pause's browser sends somebody back to: a link of the app's own, which its manifest hands
  * straight to the shell. The shell only ever opens a sign-in address that names exactly this (see

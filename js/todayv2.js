@@ -100,6 +100,16 @@ export function awayLine(away, today, stillCounting = []) {
 }
 
 /**
+ * The line that asks a phone that is in a group, and not signed in, to sign in with Google. An
+ * invitation and not a fault, so it is drawn with the teal dot and never the amber one. The words are
+ * Settings' own for the same row, so the two places say the same thing; the reasons are one tap down,
+ * in the Google account sheet, rather than crowded into a line above the dial.
+ */
+export function inviteLine() {
+  return { title: "Sign in with Google", sub: "Keeps your place on any phone." };
+}
+
+/**
  * What one row reads: the value, what it is measured against, and the one mark beside it (a tick
  * when done, Log when it is waiting on you). `quiet` dims a value that is a state rather than a
  * number; `warn` is the one amber word, kept for Pause not counting. `extra` is the line under the

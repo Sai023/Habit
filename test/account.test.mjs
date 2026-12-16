@@ -19,6 +19,7 @@ import { ev, METRIC, AT_LEAST, PERIOD } from "../js/schema.js";
 import {
   authorizeUrl, parseCallback, cleanedAddress, newVerifier, challengeFor, sessionFrom, needsRefresh,
   accountAction, linkResult, outcomeNote, changedIdentity, signInAvailable, NATIVE_REDIRECT,
+  INVITE_ASKS, INVITE_QUIET_MS, askedFrom, inviteToSignIn, askedAfterLater, askedAfterSignOut,
 } from "../js/account.js";
 import { settingsModel, searchSettings } from "../js/settings.js";
 
@@ -269,6 +270,70 @@ test("somebody who has lost their phone can find it by what they would type", ()
   for (const q of ["gmail", "sign in", "new phone", "reinstall", "google account", "log out"]) {
     assert.ok(searchSettings(index, q).some((r) => r.id === "google"), "'" + q + "' should find the Google account");
   }
+});
+
+// ---------------------------------------------------------------------------
+// Asking people to sign in
+// ---------------------------------------------------------------------------
+//
+// Signing in is what stops a person becoming two or three, and it only works for somebody who has
+// done it, so Today asks. What would go wrong is the opposite of the Ivan problem: a line that never
+// goes away, or one that comes back after somebody has said no or signed in, until they stop trusting
+// the app. So the whole of when-to-ask is one function, and these are its edges.
+
+const DAY = 86_400_000;
+const FIRST = Date.UTC(2026, 11, 16, 8);
+const ask = (over = {}) => inviteToSignIn({ available: true, signedIn: false, asked: null, now: FIRST, ...over });
+
+test("a phone that has never been asked is asked", () => {
+  assert.equal(ask(), true);
+  assert.equal(ask({ asked: { count: 0, last: 0 } }), true);
+});
+
+test("nobody is asked who has signed in, or who cannot (an older Pause, or the switch off)", () => {
+  assert.equal(ask({ signedIn: true }), false);
+  assert.equal(ask({ available: false }), false, "a line that leads nowhere is worse than none");
+  assert.equal(ask({ signedIn: true, available: false }), false);
+});
+
+test("'Not now' holds for three days and then the line comes back", () => {
+  const once = askedAfterLater(null, FIRST);
+  assert.deepEqual(once, { count: 1, last: FIRST });
+  assert.equal(ask({ asked: once, now: FIRST + 1000 }), false, "gone straight away");
+  assert.equal(ask({ asked: once, now: FIRST + INVITE_QUIET_MS - 1 }), false, "still gone a moment before three days");
+  assert.equal(ask({ asked: once, now: FIRST + INVITE_QUIET_MS }), true, "back on the third day");
+  assert.equal(INVITE_QUIET_MS, 3 * DAY);
+});
+
+test("put off three times, it stops asking for good", () => {
+  let asked = null;
+  let now = FIRST;
+  for (let i = 1; i <= INVITE_ASKS; i += 1) {
+    assert.equal(ask({ asked, now }), true, "ask number " + i);
+    asked = askedAfterLater(asked, now);
+    now += INVITE_QUIET_MS;
+  }
+  assert.equal(asked.count, INVITE_ASKS);
+  assert.equal(ask({ asked, now }), false);
+  assert.equal(ask({ asked, now: now + 400 * DAY }), false, "a year later is still no: Settings has it");
+  assert.equal(askedAfterLater(asked, now).count, INVITE_ASKS, "the count never runs past the last ask");
+});
+
+test("signing out on purpose is an answer: the line does not come back", () => {
+  const out = askedAfterSignOut(FIRST);
+  assert.equal(ask({ asked: out, now: FIRST + 30 * DAY }), false);
+  // ...but a session that simply ran out (never asked, never put off) is asked again.
+  assert.equal(ask({ asked: null }), true);
+});
+
+test("storage that is empty, damaged or from a clock that was wrong is read safely", () => {
+  for (const raw of [undefined, null, "yes", 7, [], {}, { count: "2" }, { count: -1, last: -5 }, { count: 1.5 }, { count: NaN, last: Infinity }]) {
+    assert.deepEqual(askedFrom(raw), { count: 0, last: 0 }, "reads as never asked: " + JSON.stringify(raw));
+    assert.equal(ask({ asked: raw }), true);
+  }
+  assert.deepEqual(askedFrom({ count: 99, last: FIRST }), { count: INVITE_ASKS, last: FIRST }, "a count past the end is the end");
+  // Put off "a year from now" by a clock that has since been corrected: not a year of silence.
+  assert.equal(ask({ asked: { count: 1, last: FIRST + 365 * DAY }, now: FIRST }), true);
 });
 
 // ---------------------------------------------------------------------------

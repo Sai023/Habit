@@ -76,6 +76,26 @@ A wrong step looks right, too. Two addresses run together on one row are saved a
 nothing. That is what was saved the first time (how the two got joined is not known: the dialog takes
 one address per row): Pause's address goes on its own row.
 
+## Asking people to sign in
+
+Signing in only helps the people who do it, so Today asks. A phone that is in a group, can sign in
+(here, or in a Pause new enough to open the browser) and has not, gets one quiet line above the dial:
+"Sign in with Google — Keeps your place on any phone." The line opens the Google account sheet, where
+the reasons and the one button are. It is drawn with the teal dot, never the amber one: it is an
+invitation, not a fault.
+
+It is not a pop-up. The app already opens on level-ups and notices, and a question on top of those is
+how people learn to swipe everything away. The cross ("Not now") puts it away for three days; put off
+three times it stops for good, and Settings still has the row. Signing out on purpose is an answer too,
+so it does not come back after that. What a phone has answered is kept on that phone (`signInAsked`),
+so a reinstall asks again, which is when it is most worth asking. The rules are `inviteToSignIn` in
+`js/account.js`, and the line is drawn by `js/ui/todayv2.js`. It is on the v2 Today only, not the
+older screens, and never in the demo.
+
+It does not merge anybody. A person who is already two or three people on the board is put back
+together by the merge in Settings > Group > People (it offers itself when two members share a name);
+signing in is what keeps it from happening again, and what lets a new phone come back as the same one.
+
 ## How it was tested
 
 `test/account.test.mjs` (the decisions), `test/signin.test.mjs` (the joins, with storage and the
