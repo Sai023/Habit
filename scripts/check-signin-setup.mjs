@@ -101,10 +101,9 @@ async function checkAddresses() {
   if (base(await whereTo(NATIVE_REDIRECT)) === NATIVE_REDIRECT) ok(`${NATIVE_REDIRECT} is allowed as a sign-in return (Pause's own)`);
   else missing(
     `${NATIVE_REDIRECT} is not allowed as a sign-in return, so Pause cannot be returned to`,
-    `Supabase > Authentication > URL Configuration > Redirect URLs > Add URL: ${NATIVE_REDIRECT}  (then Save).\n` +
-    "            Add it on its own. The box is one line, so two addresses pasted together become one wrong\n" +
-    `            address: a row that starts with ${SITE}/ and ends with ${NATIVE_REDIRECT} is that, so\n` +
-    "            delete it and add this one alone.",
+    `Supabase > Authentication > URL Configuration > Redirect URLs > Add URL: ${NATIVE_REDIRECT}  (then Save URLs).\n` +
+    `            A row that starts with ${SITE}/ and ends with ${NATIVE_REDIRECT}\n` +
+    "            is the two addresses run together, and matches nothing: delete it and add this one on its own row.",
   );
 }
 
