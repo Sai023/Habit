@@ -280,8 +280,9 @@ test("inside Pause: the browser opens from the shell, the app's own link finishe
   await page.getByRole("button", { name: "Continue with Google" }).click();
 
   // Handed to the shell, not navigated to: the page stays where it is.
+  // The page writes its secret and hashes it first, so the call lands a moment after the click.
+  await expect.poll(() => page.evaluate(() => window.__shell.some((c) => c[0] === "openSignIn")), { message: "the shell was asked to open the browser" }).toBe(true);
   const opened = await page.evaluate(() => window.__shell.find((c) => c[0] === "openSignIn"));
-  expect(opened, "the shell was asked to open the browser").toBeTruthy();
   const url = new URL(opened[1].url);
   expect(url.pathname).toBe("/auth/v1/authorize");
   expect(url.searchParams.get("redirect_to")).toBe("com.pause.breathe://auth");
