@@ -59,6 +59,18 @@ member is told `taken`.
 
 Until then there is no Google button anywhere and the app is exactly as it was.
 
+To see which dashboard steps are done, and which are not, without signing anybody in:
+
+```
+node scripts/check-signin-setup.mjs
+```
+
+It is read-only and names the one thing to fix. It exists because a missed step does not fail loudly.
+With `com.pause.breathe://auth` missing from the Redirect URLs, Supabase does not refuse the sign-in:
+it quietly sends the browser to the website with `?code=` on the end, and the person ends up looking at
+the web app in their browser instead of being taken back into Pause. It is easy to take for the app
+breaking, and it is a setting, not a bug.
+
 ## How it was tested
 
 `test/account.test.mjs` (the decisions), `test/signin.test.mjs` (the joins, with storage and the
@@ -120,3 +132,13 @@ and key into the app, which is a separate decision.
 Only a real handset can show the browser leg: Google's page, the return link opening the app (and not
 the browser staying on the web page), and the app resuming where it was. Everything either side of
 that is tested.
+
+One slice of it was checked on an emulator (Pause 7.13 on Android 14, Chrome): a web page that answers
+with a server redirect to `com.pause.breathe://auth?code=…`, after a real tap, opens Pause's
+`MainActivity` through the manifest filter and the app does not crash. That is the same hop Supabase
+makes after Google. It does not cover Google's own page, or any browser other than Chrome.
+
+A browser that has visited the web app before can also show an old copy of it on the first load after
+a long gap (the service worker serves what it cached, then updates in the background). If a tester
+lands on the website and it looks like an earlier version of the app, that is the cache, and a second
+load shows the current one.
