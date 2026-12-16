@@ -127,8 +127,10 @@ test("with nothing won every medal can still be tapped, and the big empty one op
 // ---- what the popup says ----
 
 test("a streak medal you have won says what it was, when, and where your run stands", async ({ page }) => {
-  await openDemoCase(page);
-  await page.getByRole("button", { name: /^Silver medal/ }).click();
+  // A made-up person with 31 days on goal, not the demo: the demo's dates follow the day it is opened,
+  // and whether it holds a Silver at all swung with the date (it stopped on 8 Dec 2026 and CI went red).
+  await openWorldCase(page, 31);
+  await page.getByRole("button", { name: /^Silver medal, held/ }).first().click();
   const d = popup(page);
   await expect(d).toBeVisible();
   await expect(d).toHaveAccessibleName("Silver medal");
@@ -137,7 +139,7 @@ test("a streak medal you have won says what it was, when, and where your run sta
   await expect(d.locator(".v2-cele-title")).toHaveText("Silver");
   await expect(d.locator(".v2-cele-head")).toHaveText("Twenty days with every habit on goal.");
   await expect(d.locator(".v2-cele-more")).toHaveText("Three weeks where nothing slipped. That is not luck any more.");
-  // The demo's dates move with the day it is opened, so the shape of them is what is checked.
+  // Won on a day or by a count, so the shape of it is what is checked.
   await expect(d.locator(".v2-kv").nth(0).locator("span")).toHaveText("Won");
   await expect(d.locator(".v2-kv").nth(0).locator("b")).toHaveText(/^(\d{1,2} [A-Z][a-z]{2}|\d+ times)/);
   await expect(d.locator(".v2-kv").nth(1).locator("span")).toHaveText("Right now");

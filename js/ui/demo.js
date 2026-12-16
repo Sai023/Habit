@@ -123,7 +123,9 @@ export function demoState(now = Date.now()) {
 
     // Savings: a balance typed in near the end of each month, some months short of the thousand,
     // and a part-way figure for the month still running.
-    if (d.endsWith("-28")) log("savings", DEMO_ME, d, 700 + spread(n, 700), SOURCE.MANUAL);
+    // Fixed, and not drawn from n: n moves with the day the demo is opened, and a draw that lands under
+    // the target one day and over it the next decides whether the earned medals exist at all.
+    if (d.endsWith("-28")) log("savings", DEMO_ME, d, 1150, SOURCE.MANUAL);
     if (n === 0 && Number(d.slice(8)) < 28) log("savings", DEMO_ME, d, 350, SOURCE.MANUAL);
 
     // Thabo: the metronome. Earns the crown honestly.
