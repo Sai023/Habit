@@ -121,7 +121,7 @@ test("a new phone signs in and is the person the account says it is, with no cod
   // Out to Google and back, and the first screen is gone: this phone is somebody now.
   await expect(page.getByRole("button", { name: "Start a group" })).toHaveCount(0);
   await expect(note(page)).toContainText("ivan@example.com");
-  await expect(note(page)).toContainText("back in as Ivan");
+  await expect(note(page)).toContainText("Welcome back, Ivan");
 
   const me = await held(page);
   expect(me.code).toBe(ROOM);
@@ -386,7 +386,7 @@ test("a phone in a group that has not signed in is invited from Today, and the l
   await expect(page.locator(".v2-dial")).toBeVisible();
 
   await expect(invite(page)).toContainText("Sign in with Google");
-  await expect(invite(page)).toContainText("Keeps your place on any phone.");
+  await expect(invite(page)).toContainText("Saves your progress if you change phone.");
   // An invitation, not a fault: the amber dot is for faults.
   await expect(page.locator(".v2-line.is-invite")).toHaveClass(/is-nudge/);
 

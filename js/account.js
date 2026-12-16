@@ -246,12 +246,12 @@ export function outcomeNote(outcome) {
   const o = outcome || {};
   const who = o.email ? " as " + o.email : "";
   switch (o.kind) {
-    case "restored": return "Signed in" + who + ". You're back in" + (o.name ? " as " + o.name : "") + ".";
-    case "switched": return "Signed in" + who + ". This phone now posts as " + (o.name || "you") + ".";
-    case "linked": return "Signed in" + who + ". This phone's you is saved to your Google account.";
-    case "already": return "Signed in" + who + ". You were already linked.";
+    case "restored": return "Signed in" + who + ". Welcome back" + (o.name ? ", " + o.name : "") + ".";
+    case "switched": return "Signed in" + who + ". This phone now uses your saved progress" + (o.name ? " as " + o.name : "") + ".";
+    case "linked": return "Signed in" + who + ". Your progress is now saved to your Google account.";
+    case "already": return "Signed in" + who + ". Your account was already linked.";
     case "signed-in": return "Signed in" + who + ". Start or join a group and it's linked automatically.";
-    case "taken": return "That Google account can't be linked: someone else is already signed in as this member.";
+    case "taken": return "That Google account can't be linked: someone else already uses it for this person in the group.";
     case "other-room": return "That Google account belongs to a different group than this phone is in, so nothing changed.";
     case "cancelled": return "Sign-in cancelled.";
     case "expired": return "That sign-in timed out. Try once more.";

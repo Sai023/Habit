@@ -80,7 +80,7 @@ one address per row): Pause's address goes on its own row.
 
 Signing in only helps the people who do it, so Today asks. A phone that is in a group, can sign in
 (here, or in a Pause new enough to open the browser) and has not, gets one quiet line above the dial:
-"Sign in with Google — Keeps your place on any phone." The line opens the Google account sheet, where
+"Sign in with Google — Saves your progress if you change phone." The line opens the Google account sheet, where
 the reasons and the one button are. It is drawn with the teal dot, never the amber one: it is an
 invitation, not a fault.
 

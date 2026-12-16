@@ -213,7 +213,7 @@ export function settingsModel({ state, me, today, caps = {}, phone = null, pause
   // is empty and, like any empty section, not drawn.
   section("account", "Account", [
     account && account.available
-      ? row("google", "Google account", account.signedIn ? "Your place follows you to any phone" : "Keeps your place on any phone", { kind: "account" },
+      ? row("google", "Google account", account.signedIn ? "Your progress is saved to your account" : "Saves your progress if you change phone", { kind: "account" },
         {
           value: account.signedIn ? "Signed in" : "Not set up", off: !account.signedIn,
           keywords: ["sign in", "login", "log in", "gmail", "google", "email", "new phone", "reinstall", "lost my phone", "switch phone", "account", "sign out", "log out"],

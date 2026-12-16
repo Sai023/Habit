@@ -12,8 +12,8 @@ import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
 
 /** The line that sells it, once, in the words a person would use. */
-export const WHY = "Sign in with Google and a new phone, a reinstall, or the browser all land you back as you. "
-  + "No codes to copy, and no second you on the board.";
+export const WHY = "Sign in with Google and your progress is saved to your account. If you change phone or reinstall the app, "
+  + "sign in again and everything is as you left it. No codes to copy, and you won't appear twice on the board.";
 
 /**
  * [status] is signin.status(): { signedIn, email }. [onSignIn] starts the redirect, [onSignOut]
@@ -26,11 +26,11 @@ export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, 
   const parts = [
     layerHeader({
       title: "Google account",
-      sub: signedIn ? "Signed in" + (status.email ? " as " + status.email : "") : "Keeps your place on any phone",
+      sub: signedIn ? "Signed in" + (status.email ? " as " + status.email : "") : "Saves your progress if you change phone",
       onClose: () => sheet.close(), grabber: false,
     }),
     el("p.sheet-now", signedIn
-      ? "This phone is saved to your Google account, so signing in on another phone brings you back as you."
+      ? "This phone is connected to your Google account. Sign in on any other phone and you will pick up where you left off."
       : WHY),
     // A plain line, not the amber box: that style is for warnings, and this is only a reassurance.
     el("p.sheet-now", signedIn

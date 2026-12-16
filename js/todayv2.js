@@ -106,7 +106,7 @@ export function awayLine(away, today, stillCounting = []) {
  * in the Google account sheet, rather than crowded into a line above the dial.
  */
 export function inviteLine() {
-  return { title: "Sign in with Google", sub: "Keeps your place on any phone." };
+  return { title: "Sign in with Google", sub: "Saves your progress if you change phone." };
 }
 
 /**

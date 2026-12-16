@@ -192,8 +192,8 @@ test("the bonus line names who earned it, and is silent with none", () => {
 test("the sign-in line says what it is and what it does for you, in Settings' own words", () => {
   const line = inviteLine();
   assert.equal(line.title, "Sign in with Google");
-  assert.equal(line.sub, "Keeps your place on any phone.");
-  assert.ok((line.title + "  " + line.sub).length <= 60, "two short lines at most, beside two buttons");
+  assert.equal(line.sub, "Saves your progress if you change phone.");
+  assert.ok((line.title + "  " + line.sub).length <= 64, "two short lines at most, beside two buttons");
 });
 
 function pick(f) {

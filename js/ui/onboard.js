@@ -313,7 +313,7 @@ export function renderOnboard(root, { onComplete, initialJoinCode, google = null
       // The same sentence Settings uses, so it is never explained two different ways.
       offerGoogle && !google.signedIn
         ? el("div.codebox",
-            el("div.codebox-label", "Keep your place on any phone"),
+            el("div.codebox-label", "Keep your progress if you change phone"),
             el("p.codebox-note", WHY),
             el("button.tap", { onclick: () => google.start() }, "Continue with Google"))
         : null,
