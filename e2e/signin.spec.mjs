@@ -41,11 +41,12 @@ const SESSION = () => ({
  * account that is nobody yet); [back] is where "Google" sends the browser after the authorize hop.
  */
 async function stub(page, { account = null, back = "/?code=FAKECODE", on = true } = {}) {
-  if (on) {
-    // The switch is off in the shipped config; turn it on for this page only.
+  {
+    // Set the switch for this page only, in whichever direction the test wants, so these tests
+    // say the same thing whether or not the shipped config has it on.
     await page.route("**/js/config.js", async (route) => {
       const res = await route.fetch();
-      const text = (await res.text()).replace("GOOGLE_SIGN_IN = false", "GOOGLE_SIGN_IN = true");
+      const text = (await res.text()).replace(/GOOGLE_SIGN_IN = (true|false)/, `GOOGLE_SIGN_IN = ${on}`);
       await route.fulfill({ response: res, body: text });
     });
   }
