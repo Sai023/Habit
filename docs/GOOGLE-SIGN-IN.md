@@ -142,6 +142,13 @@ page  --setIdentity({code, memberId, name})-->  shell   (only if the phone becam
   the sign-in.
 - Announced as `nativeGoogle` by `announceReady`; an older shell does not, so older shells never show
   the button.
+- The announcement can come AFTER the page has started (a slow phone, a cold start). Until it does, the
+  page takes itself for a plain browser, so what a phone can do is worked out again whenever the shell
+  announces (`reconsiderAccount` in `js/app.js`), and the sign-in is built for the route the shell has
+  announced, not the one the page guessed first. Read once at start, the answer was wrong for the whole
+  session: the shell was never asked to open the browser (the page tried to take its own view to
+  Google, which refuses), and an older Pause was offered a Google button that could only fail. The
+  browser tests announce late on purpose, in both directions.
 
 ### What is not covered
 

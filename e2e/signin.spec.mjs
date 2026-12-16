@@ -346,19 +346,37 @@ const daysLater = (page, days) => page.evaluate(async (ms) => {
   await db.setMeta("signInAsked", { ...a, last: a.last - ms });
 }, days * DAY_MS);
 
-/** The shell, stood in for as above, announcing (or not) that it can open the browser for Google. */
-async function standInShell(page, { nativeGoogle }) {
-  await page.addInitScript(({ room, mine, nativeGoogle }) => {
+/**
+ * The shell, stood in for as above, announcing (or not) that it can open the browser for Google, and
+ * [delayMs] after the page has started: a slow phone or a cold start announces late, and the page has
+ * already made up its mind about what this phone can do by then. Everything the page asks of it is
+ * kept in window.__shell, and window.__announced says when it has spoken.
+ */
+async function standInShell(page, { nativeGoogle, delayMs = 0 }) {
+  await page.addInitScript(({ room, mine, nativeGoogle, delayMs }) => {
+    window.__shell = [];
+    window.__announced = false;
     window.PauseNative = new Proxy({}, {
       has: () => true,
-      get: (_, name) => (name === "requestReady"
-        ? () => setTimeout(() => window.HabitBridge.onBridgeReady(JSON.stringify({
-          version: 1, embedded: true, ...(nativeGoogle ? { nativeGoogle: true } : {}),
-          setup: { url: "https://x", key: "k", code: room, memberId: mine, name: "Ivan" },
-        })), 0)
-        : () => {}),
+      get: (_, name) => {
+        if (typeof name !== "string") return undefined;
+        if (name === "requestReady") {
+          return () => setTimeout(() => {
+            window.HabitBridge.onBridgeReady(JSON.stringify({
+              version: 1, embedded: true, ...(nativeGoogle ? { nativeGoogle: true } : {}),
+              setup: { url: "https://x", key: "k", code: room, memberId: mine, name: "Ivan" },
+            }));
+            window.__announced = true;
+          }, delayMs);
+        }
+        return (json) => {
+          let arg = null;
+          try { arg = json ? JSON.parse(json) : null; } catch { arg = json; }
+          window.__shell.push([name, arg]);
+        };
+      },
     });
-  }, { room: ROOM, mine: MINE, nativeGoogle });
+  }, { room: ROOM, mine: MINE, nativeGoogle, delayMs });
 }
 
 test("a phone in a group that has not signed in is invited from Today, and the line opens the Google sheet", async ({ page }) => {
@@ -468,5 +486,48 @@ test("inside an older Pause there is no line, and inside one that can open the b
     } finally {
       await context.close();
     }
+  }
+});
+
+test("a Pause that announces itself after the page has started is still invited, and signs in through the browser", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 365, height: 627 }, serviceWorkers: "block" });
+  const page = await context.newPage();
+  try {
+    await stub(page, { account: null });
+    await seedMember(page, MINE);
+    await standInShell(page, { nativeGoogle: true, delayMs: 1500 });
+    await page.goto("/");
+    await expect(page.locator(".v2-dial")).toBeVisible();
+    await page.waitForFunction(() => window.__announced === true);
+
+    await expect(invite(page)).toBeVisible();
+    await invite(page).click();
+    // It knows it is inside Pause now, so it says the browser is coming...
+    await expect(page.locator(".sheet-layer").last()).toContainText("opens in your browser");
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    // ...and it hands the address to the shell, instead of taking this view to Google, which refuses it.
+    await expect.poll(() => page.evaluate(() => window.__shell.some((c) => c[0] === "openSignIn"))).toBe(true);
+    expect(asked("/auth/v1/authorize"), "this page must not have been sent to Google itself").toHaveLength(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a Pause too old to sign in that announces itself late is not offered Google once it has", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 365, height: 627 }, serviceWorkers: "block" });
+  const page = await context.newPage();
+  try {
+    await stub(page, { account: null });
+    await seedMember(page, MINE);
+    await standInShell(page, { nativeGoogle: false, delayMs: 1500 });
+    await page.goto("/");
+    await expect(page.locator(".v2-dial")).toBeVisible();
+    await page.waitForFunction(() => window.__announced === true);
+
+    await expect(invite(page), "Google would refuse to run in that view, so nothing should lead there").toHaveCount(0);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.locator("[data-setting='google']")).toHaveCount(0);
+  } finally {
+    await context.close();
   }
 });

@@ -1128,11 +1128,17 @@ function tellShell(state, memberId, code) {
 const googleOn = () => signInAvailable({ enabled: GOOGLE_SIGN_IN, embedded: caps().embedded, nativeGoogle: caps().nativeGoogle });
 
 let signer = null;
+let signerFor = "";
 async function signIn() {
-  if (!signer) {
+  // How to sign in depends on whether this is Pause, and the shell can say so after the page has
+  // started (a slow phone announces late). One built before that would take this view to Google, which
+  // refuses to run in it, so it is built again when the answer changes rather than kept.
+  const route = caps().embedded ? "pause" : "browser";
+  if (!signer || signerFor !== route) {
     const { browserSignIn } = await import("./signin.js");
     // Inside Pause the sign-in opens in the phone's browser and comes back to the app by its own link.
-    signer = await browserSignIn({ native: caps().embedded ? { open: openSignIn, redirectTo: NATIVE_REDIRECT } : null });
+    signer = await browserSignIn({ native: route === "pause" ? { open: openSignIn, redirectTo: NATIVE_REDIRECT } : null });
+    signerFor = route;
   }
   return signer;
 }
@@ -1247,6 +1253,21 @@ async function finishNativeSignIn(search) {
 }
 
 /**
+ * The shell can announce itself after the page has asked what this phone can do (a slow phone, a cold
+ * start), and what it can do is part of what it says: open Google in the browser, or nothing at all.
+ * Asked once at start-up, the answer stayed wrong for the whole session: no sign-in line and no Google
+ * row in Settings on a Pause that could use them, and both on one too old to, where Google refuses to
+ * run. So when an announcement changes the answer, it is asked again.
+ */
+async function reconsiderAccount() {
+  if (isDemo || !bootDone || accountState.available === googleOn()) return;
+  await refreshAccountState();
+  if (accountState.available) await linkQuietly();
+  paint();
+  updateSettings();
+}
+
+/**
  * A phone that is signed in and in a group, but not yet linked, gets linked. Quiet: this can only
  * ever remember who somebody is, never move a phone to somebody else, so it needs no question.
  */
@@ -1358,7 +1379,10 @@ async function boot() {
     onData: () => { if (!isDemo) refresh(); },
     // The phone announces again when one of its settings pages closes, with the new values; the
     // demo does not repaint on that, so the open Settings screen is told directly.
-    onReady: (setup) => { handover = setup; applyEmbedded(); announce(); updateSettings(); },
+    onReady: (setup) => {
+      handover = setup; applyEmbedded(); announce(); updateSettings();
+      reconsiderAccount().catch((err) => console.warn("[sign-in]", err));
+    },
     onSetBudget: (minutes) => { saveBudget(minutes).catch((err) => console.warn("[budget]", err)); },
     onPhoneSettings: () => updateSettings(),
     onSignInReturn: (search) => {
@@ -1418,6 +1442,8 @@ async function boot() {
   await startSync();
   await linkQuietly();
   bootDone = true;
+  // An announcement that landed after the account was read but before boot finished.
+  await reconsiderAccount().catch((err) => console.warn("[sign-in]", err));
   if (returnedSearch) { const search = returnedSearch; returnedSearch = null; await finishNativeSignIn(search); }
 }
 
