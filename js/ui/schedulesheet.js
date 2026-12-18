@@ -34,7 +34,7 @@ import * as fmt from "./format.js";
  * the natural first day of the schedule for a group that wants to finish what it is playing.
  * `every` is the schedule already in force, if any, so changing it starts from its own day.
  */
-export function scheduleSheet(host, { today, after, every, running, v2 = false }) {
+export function scheduleSheet(host, { today, after, every, running }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -43,7 +43,7 @@ export function scheduleSheet(host, { today, after, every, running, v2 = false }
       resolve(value);
     };
 
-    const sheet = openSheet(host, { onClose: () => finish(null), variant: v2 ? "v2" : null });
+    const sheet = openSheet(host, { onClose: () => finish(null), variant: "v2" });
 
     // The 20th is what the first group asked for and a reasonable middle of the month; an existing
     // schedule's own day when there is one, because "change the schedule" mostly means "move the
@@ -89,9 +89,7 @@ export function scheduleSheet(host, { today, after, every, running, v2 = false }
 
       const title = every ? "Change the schedule" : "Seasons on a schedule";
       const parts = [
-        v2
-          ? layerHeader({ title, onClose: () => sheet.close(), grabber: false })
-          : el("div.sheet-head", el("span.sheet-title", title)),
+        layerHeader({ title, onClose: () => sheet.close(), grabber: false }),
 
         el("p.sheet-now",
           "A new season starts on the same day every month, on its own — nobody has to press "
@@ -155,8 +153,7 @@ export function scheduleSheet(host, { today, after, every, running, v2 = false }
           ? "Start one by hand instead — which ends the schedule →"
           : "Start one by hand instead →"),
       ];
-      if (v2) sheet.paint(el("div.v2g.sn-v2", parts));
-      else sheet.paint(...parts);
+      sheet.paint(el("div.v2g.sn-v2", parts));
     }
 
     paint();

@@ -8,7 +8,7 @@
 // months, not a hundred and eighty days; and the newest entry is the one still running, which is
 // the one a summary must not count as finished.
 //
-// So the shape is here and testable, and habitsheet only draws it.
+// So the shape is here and testable, and the habit's own page only draws it.
 //
 // ---- What it does not do ----
 //

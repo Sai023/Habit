@@ -118,7 +118,8 @@ js/sync-adapter.js   Supabase RPC transport (no SDK)
 js/bridge.js         the web half of the HabitBridge contract with Pause
 js/dom.js            a 30-line element helper; no framework
 js/app.js            bootstrap: demo state or the device's own log
-js/ui/dashboard.js   Today, Board and Habits
+js/ui/dashboard.js   the frame: which screen shows, the header, the tab bar, the empty states
+js/ui/todayv2.js     Today (boardv2.js draws the Board, me.js draws Me)
 js/ui/format.js      how a number is spoken (7h 05m, not 425)
 js/ui/demo.js        a believable three weeks, for review without a backend
 test/                the rules, as executable specification

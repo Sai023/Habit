@@ -42,7 +42,7 @@ const LENGTHS = [
  *
  * Dismissing resolves null. Silence is never consent for something that clears a scoreboard.
  */
-export function seasonSheet(host, { monday, today, weeks: playedWeeks, v2 = false }) {
+export function seasonSheet(host, { monday, today, weeks: playedWeeks }) {
   return new Promise((resolve) => {
     let answered = false;
     const finish = (value) => {
@@ -51,7 +51,7 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks, v2 = fals
       resolve(value);
     };
 
-    const sheet = openSheet(host, { onClose: () => finish(null), variant: v2 ? "v2" : null });
+    const sheet = openSheet(host, { onClose: () => finish(null), variant: "v2" });
 
     // Monday and a quarter: the answer a group settling in for the long run wants, so it is the one
     // already selected. The trial run is a deliberate choice rather than the path of least effort.
@@ -73,9 +73,7 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks, v2 = fals
     function paint() {
       const end = endsOn();
       const parts = [
-        v2
-          ? layerHeader({ title: "Start a new season", onClose: () => sheet.close(), grabber: false })
-          : el("div.sheet-head", el("span.sheet-title", "Start a new season")),
+        layerHeader({ title: "Start a new season", onClose: () => sheet.close(), grabber: false }),
 
         el("p.sheet-now",
           playedWeeks > 0
@@ -135,8 +133,7 @@ export function seasonSheet(host, { monday, today, weeks: playedWeeks, v2 = fals
           }, "Start it"),
         ),
       ];
-      if (v2) sheet.paint(el("div.v2g.sn-v2", parts));
-      else sheet.paint(...parts);
+      sheet.paint(el("div.v2g.sn-v2", parts));
     }
 
     paint();

@@ -19,11 +19,11 @@ export const WHY = "Sign in with Google and your progress is saved to your accou
  * [status] is signin.status(): { signedIn, email }. [onSignIn] starts the redirect, [onSignOut]
  * forgets this phone's session. Both are the app's, so a failure surfaces where every other one does.
  */
-export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, v2 = true, browser = false } = {}) {
-  const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); }, variant: v2 ? "v2" : null });
+export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, browser = false } = {}) {
+  const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); }, variant: "v2" });
   const signedIn = !!(status && status.signedIn);
 
-  const parts = [
+  sheet.paint(el("div.v2g.inv-v2", [
     layerHeader({
       title: "Google account",
       sub: signedIn ? "Signed in" + (status.email ? " as " + status.email : "") : "Saves your progress if you change phone",
@@ -42,8 +42,6 @@ export function openAccountSheet(host, { status, onSignIn, onSignOut, onClosed, 
       signedIn
         ? el("button.ghost", { onclick: async () => { sheet.close(); await onSignOut(); } }, "Sign out on this phone")
         : el("button.tap", { onclick: () => { sheet.close(); onSignIn(); } }, "Continue with Google")),
-  ];
-  if (v2) sheet.paint(el("div.v2g.inv-v2", parts));
-  else sheet.paint(parts);
+  ]));
   return sheet;
 }

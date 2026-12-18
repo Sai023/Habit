@@ -89,8 +89,7 @@ how people learn to swipe everything away. The cross ("Not now") puts it away fo
 three times it stops for good, and Settings still has the row. Signing out on purpose is an answer too,
 so it does not come back after that. What a phone has answered is kept on that phone (`signInAsked`),
 so a reinstall asks again, which is when it is most worth asking. The rules are `inviteToSignIn` in
-`js/account.js`, and the line is drawn by `js/ui/todayv2.js`. It is on the v2 Today only, not the
-older screens, and never in the demo.
+`js/account.js`, and the line is drawn by `js/ui/todayv2.js`. It is on Today only, and never in the demo.
 
 It does not merge anybody. A person who is already two or three people on the board is put back
 together by the merge in Settings > Group > People (it offers itself when two members share a name);

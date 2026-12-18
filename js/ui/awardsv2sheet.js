@@ -25,7 +25,7 @@ import { medal, tiltedMedal } from "./medal.js";
 const meter = (frac, cls = "") => el("span.v2-me-meter" + cls, { "aria-hidden": "true" },
   el("i.v2-me-meter-fill", { style: "width:" + Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%" }));
 
-/** The case. Layer 1 from Me (and from the Board's Awards link while v2 is on). */
+/** The case. Layer 1 from Me (and from the Board's Awards link). */
 export function openAwardsSheet(host, { state, me, today, onDone }) {
   const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: "v2" });
   const { major, habits, earned } = awards(state, me, today);

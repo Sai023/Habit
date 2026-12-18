@@ -70,7 +70,7 @@ test("a question works like the words in it: filler is not held against the sear
     ["how do i invite a friend", "invite"], ["turn off notifications", "evening"], ["remind me", "reminders"],
     ["change my name", "name"], ["backup my data", "backup"], ["how are points calculated", "scoring"],
     ["where is travel mode", "travel"], ["please show my goals", "goals"],
-    ["switch back to the old screens", "screens"], ["can i delete my data", "leave"],
+    ["can i delete my data", "leave"],
   ];
   const wrong = ASKED.filter(([q, id]) => !top(m, q, 3).includes(id)).map(([q, id]) => q + " -> " + id + " (got " + top(m, q, 3).join(", ") + ")");
   assert.deepEqual(wrong, []);
@@ -306,7 +306,7 @@ test("stress: any group, any phone, any question: nothing throws and the invaria
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const metrics = Object.values(METRIC);
   // No "habit-new", "retired" or "shared": Settings does not add, list or edit a group's habits.
-  const KINDS = new Set(["goal", "goals", "people", "invite", "travel", "seasons", "scoring", "screens", "me", "phone"]);
+  const KINDS = new Set(["goal", "goals", "people", "invite", "travel", "seasons", "scoring", "me", "phone"]);
   let runs = 0;
   // What the run actually covered, so a generator that quietly makes nothing cannot pass for a test.
   const seen = { most: 0, retired: 0, empty: 0, twice: 0, inApp: 0, browser: 0 };

@@ -1,4 +1,4 @@
-// race.test.mjs — the v2 Board's race, head-to-head and the v2 switch.
+// race.test.mjs — the Board's race and head-to-head.
 //
 // The race must order people exactly as the board ranks them, show how far each could still reach
 // before the week closes, and say plainly whether the leader is catchable. Head-to-head compares
@@ -6,7 +6,6 @@
 
 import assert from "node:assert/strict";
 import { raceLanes, raceHeadline, headToHead, daysAfter } from "../js/race.js";
-import { v2From, v2ToStore } from "../js/flags.js";
 
 let passed = 0;
 const failures = [];
@@ -74,29 +73,6 @@ test("head-to-head compares hit rates on habits you both track, and names who is
   assert.ok(h.pairs.every((p) => !("value" in p)), "rates only, never values");
 });
 
-test("the new screens are the default: the address chooses, then the stored choice, and with neither they are on", () => {
-  // The address wins over anything stored, either way.
-  assert.equal(v2From("?v2=1", null), true);
-  assert.equal(v2From("?v2=0", "1"), false);
-  assert.equal(v2From("?v2=1", "0"), true);
-  assert.equal(v2From("?v2=0", null), false);
-  // No choice in the address: what the phone stored stands.
-  assert.equal(v2From("", "1"), true);
-  assert.equal(v2From("", "0"), false, "a phone that chose the current screens keeps them");
-  assert.equal(v2From("?tab=board", "0"), false, "an address with other things in it is still no choice");
-  // Nothing chosen anywhere: the new screens.
-  assert.equal(v2From("", null), true, "a phone that has chosen nothing gets the new screens");
-  assert.equal(v2From("?tab=board", null), true);
-  assert.equal(v2From(undefined, null), true);
-  // Only a stored "0" is a choice to leave them; a value nobody writes is no choice at all.
-  for (const junk of ["", "true", "false", "no", "2", " 0"]) assert.equal(v2From("", junk), true, "stored " + JSON.stringify(junk));
-  // What is written back: only an explicit choice in the address, so merely opening the app stores nothing.
-  assert.equal(v2ToStore("?v2=1"), "1");
-  assert.equal(v2ToStore("?v2=0"), "0");
-  assert.equal(v2ToStore("?tab=board"), null);
-  assert.equal(v2ToStore(""), null);
-});
-
 if (failures.length) {
   for (const { name, err } of failures) {
     console.error("\n✗ " + name);
@@ -105,4 +81,4 @@ if (failures.length) {
   console.error("\n" + failures.length + " failed, " + passed + " passed\n");
   process.exit(1);
 }
-console.log("✓ race + flags (v2 Board): " + passed + " tests passed");
+console.log("✓ race (the Board): " + passed + " tests passed");

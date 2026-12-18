@@ -111,12 +111,6 @@ const WEEKDAYS = [
   [1, "M"], [2, "T"], [3, "W"], [4, "T"], [5, "F"], [6, "S"], [7, "S"],
 ];
 
-const CADENCES = [
-  { period: PERIOD.DAY, label: "Every day", note: "Judged one day at a time." },
-  { period: PERIOD.WEEK, label: "Weekly", note: "Which days don't matter — only the total." },
-  { period: PERIOD.MONTH, label: "Monthly", note: "One question, asked at the end of the month." },
-];
-
 const typeOf = (habit) =>
   TYPES.find((t) => t.metric && t.metric === habit?.metric) || TYPES[TYPES.length - 1];
 
@@ -183,9 +177,9 @@ function categoryMap(metric, plain = false) {
   );
 }
 
-export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = false }) {
+export function openEditorSheet(host, { state, habitId, me, today, onDone }) {
   let saved = false;
-  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: v2 ? "v2" : null });
+  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: "v2" });
 
   const existing = habitId ? state.habits.get(habitId) : null;
   const type0 = existing ? typeOf(existing) : TYPES[0];
@@ -260,39 +254,6 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     return "No sensor can read this one — it's yours to log.";
   }
 
-  /**
-   * The choice, rather than the guess.
-   *
-   * This used to be inferred from the metric and stated back as a sentence, which read as
-   * information and was actually a decision being taken on somebody's behalf. It is the decision
-   * that says how every quiet day this person ever has is judged, and the whole board rests on
-   * that, so they get to make it.
-   *
-   * "Automatically" only appears when THIS device can genuinely supply the metric. Offering it in
-   * a browser, or on a phone with no Health Connect, would let someone promise a pipeline that
-   * does not exist — and every miss they went on to have would be quietly excused as an outage.
-   */
-  function trackingChoice(type) {
-    if (!couldBeAutomatic(type.metric)) {
-      return el("div.chips", el("button.chip.on", { disabled: true }, "You log it"));
-    }
-    const can = canTrackAutomatically(type) || phoneHas(type, form.habitId);
-    return el("div.chips",
-      el("button.chip" + (form.tracked ? ".on" : ""), {
-        disabled: !can,
-        onclick: () => { if (can) { form.tracked = true; paint(); } },
-      }, PAUSE_METRICS.has(type.metric) ? "Goal Buddy counts it"
-        // Named for what would actually answer it on THIS device. Offering "My watch" to somebody
-        // with no watch, and then quietly filling it in from the phone, is how a number nobody
-        // asked for turns up on the board.
-        : deviceSource(type) === SOURCE.PHONE ? "Estimate it for me"
-        : "My watch"),
-      el("button.chip" + (!form.tracked ? ".on" : ""), {
-        onclick: () => { form.tracked = false; paint(); },
-      }, "I log it myself"),
-    );
-  }
-
   /** Why the choice matters, said in terms of the consequence rather than the mechanism. */
   function trackingNote(type) {
     if (couldBeAutomatic(type.metric) && phoneHas(type, form.habitId)) return phoneNote(form.tracked);
@@ -322,112 +283,6 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
       : "A day you don't log counts as a miss.";
   }
 
-  function paint() {
-    if (v2) return paintV2();
-    // Everything structural is read off the type, every repaint. Nothing below can drift from it,
-    // because there is no second copy to drift.
-    const t = form.type;
-    const reduce = t.direction === AT_MOST;
-    const cadence = CADENCES.find((c) => c.period === t.period);
-    const category = categoryFor({ metric: t.metric });
-    const counts = SCORED_METRICS.has(t.metric);
-
-    sheet.paint(
-      el("div.form",
-        el("h1", form.isNew ? "New habit" : "Edit habit"),
-
-        el("label.field",
-          el("span.field-label", "Name"),
-          el("input", {
-            value: form.name, placeholder: t.label,
-            oninput: (e) => { form.name = e.target.value; },
-          }),
-        ),
-
-        el("h2.sec-title", "What are you tracking?"),
-        el("div.chips", TYPES.map((x) => el("button.chip" + (x.key === t.key ? ".on" : ""), {
-          onclick: () => {
-            if (x.key === t.key) return; // re-tapping the current one would wipe what you typed
-            // Adopt the preset's shape wholesale. Keeping the old direction against a new metric
-            // is how you end up with "at least 20 puffs a day", and keeping a daily cadence
-            // against a savings target is how you get asked about it every morning.
-            form.type = x;
-            form.target = toInput(x, x.start);
-            form.tracked = phoneHas(x, form.habitId) || canTrackAutomatically(x);
-            paint();
-          },
-        }, x.icon + " " + x.label))),
-        el("p.note-inline", metricNote(t)),
-
-        el("h2.sec-title", "How is it tracked?"),
-        trackingChoice(t),
-        el("p.note-inline", trackingNote(t)),
-
-        el("h2.sec-title", "Your goal"),
-        el("p.fact", reduce ? "Reduce — at most" : "Build — at least"),
-        el("label.inline-field",
-          el("input", {
-            type: "number", step: t.step, min: "0", inputmode: "decimal",
-            value: form.target,
-            oninput: (e) => { form.target = e.target.value; },
-          }),
-          el("span", t.unit || "per period"),
-        ),
-        // Named as yours because it is, and because it did not used to be. This field wrote the
-        // habit's own target, which every member without one of their own falls back to — so one
-        // person adjusting their steps moved everybody's, and the only way to find out was to
-        // notice your number had changed.
-        el("p.note-inline",
-          "Yours alone. Everyone sets their own, and the group only agrees on what is tracked."
-          // Said on an edit, not on a creation, where there is no yesterday to protect. The goals
-          // sheet has carried this line all along; the editor did not, so a change that correctly
-          // took effect tomorrow looked like one that had not saved.
-          + (form.isNew ? "" : " A change starts counting tomorrow — today is judged on what you "
-            + "had already set, which is why nobody can rescue a bad day from here.")),
-        reduce ? el("label.check",
-          el("input", {
-            type: "checkbox", checked: form.taper,
-            onchange: (e) => { form.taper = e.target.checked; },
-          }),
-          el("span", "Lower it by one every week, until it reaches zero"),
-        ) : null,
-
-        el("h2.sec-title", "How often"),
-        el("p.fact", cadence.label),
-        el("p.note-inline", cadence.note),
-
-        // Which days it applies to. Only for a daily habit, because that is the only place the
-        // engine reads it: "three times a week" already says nothing about which three, and
-        // printing Mon/Wed/Fri beside a weekly total would be a promise nothing keeps.
-        cadence.period === PERIOD.DAY ? el("h2.sec-title", "Which days") : null,
-        cadence.period === PERIOD.DAY ? el("div.chips.chips-days", WEEKDAYS.map(([n, label]) =>
-          el("button.chip.chip-day" + (form.days.includes(n) ? ".on" : ""), {
-            "aria-label": "Day " + n,
-            onclick: () => {
-              // Never allow zero days. A habit active on no days is EXEMPT for ever — it would sit
-              // on the list looking tracked and quietly never be asked about again.
-              const next = form.days.includes(n)
-                ? form.days.filter((d) => d !== n)
-                : [...form.days, n].sort();
-              if (next.length) { form.days = next; paint(); }
-            },
-          }, label))) : null,
-        cadence.period === PERIOD.DAY && form.days.length < 7
-          ? el("p.note-inline", "The other days are rest days — they don't count against you.")
-          : null,
-
-        el("h2.sec-title", "Where it counts"),
-        categoryMap(t.metric),
-
-
-
-        form.error ? el("p.err", form.error) : null,
-        el("button.tap", { onclick: submit, disabled: form.busy },
-          form.busy ? "Saving…" : form.isNew ? "Add habit" : "Save changes"),
-      ),
-    );
-  }
-
   /** Adopt a preset's shape wholesale, which is the only safe way to change what is tracked. */
   function chooseType(x) {
     if (x.key === form.type.key) return; // re-tapping the current one would wipe what you typed
@@ -445,8 +300,21 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
     );
   }
 
-  /** "How yours is recorded", asked once, when the habit is made. Later it lives in My goal. */
-  function trackingV2(t) {
+  /**
+   * The choice, rather than the guess.
+   *
+   * This used to be inferred from the metric and stated back as a sentence, which read as
+   * information and was actually a decision being taken on somebody's behalf. It is the decision
+   * that says how every quiet day this person ever has is judged, and the whole board rests on
+   * that, so they get to make it.
+   *
+   * "Automatically" only appears when THIS device can genuinely supply the metric. Offering it in
+   * a browser, or on a phone with no Health Connect, would let someone promise a pipeline that
+   * does not exist — and every miss they went on to have would be quietly excused as an outage.
+   *
+   * Asked once, when the habit is made. Later it lives in My goal.
+   */
+  function trackingChoice(t) {
     if (!couldBeAutomatic(t.metric)) return el("p.ed-hint.ed-mine", trackingNote(t));
     const can = canTrackAutomatically(t) || phoneHas(t, form.habitId);
     const auto = PAUSE_METRICS.has(t.metric) ? "Goal Buddy counts it"
@@ -467,12 +335,12 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   }
 
   /**
-   * v2 (the shared-habit layer): the group's habit and nothing personal. What the kind fixes is a
-   * card of facts; what the group can change is the name, the days and the taper. Retiring a habit
-   * is not offered by any screen: what a group tracks is the group's to settle.
+   * The shared-habit layer: the group's habit and nothing personal. What the kind fixes is a card of
+   * facts; what the group can change is the name, the days and the taper. Retiring a habit is not
+   * offered by any screen: what a group tracks is the group's to settle.
    * A new habit also asks what it is, where everyone starts, and how yours is recorded.
    */
-  function paintV2() {
+  function paint() {
     const t = form.type;
     const adding = !existing;
     sheet.paint(
@@ -545,7 +413,7 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
             }))) : null,
 
         adding
-          ? trackingV2(t)
+          ? trackingChoice(t)
           : el("p.ed-hint.ed-mine", "Your own number, your reminder and how yours is recorded are in My goal."),
 
         form.error ? el("p.err", form.error) : null,
@@ -558,10 +426,9 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
   async function submit() {
     if (form.busy) return;
     // Your own number, and how yours is recorded, are written only when this screen asked for them:
-    // always in the old editor, and in v2 only for a new habit. A v2 edit changes the group's habit
-    // and nothing of yours, so renaming one from a browser cannot quietly switch you to logging it
-    // by hand.
-    const personal = !v2 || !existing;
+    // only for a new habit. An edit changes the group's habit and nothing of yours, so renaming one
+    // from a browser cannot quietly switch you to logging it by hand.
+    const personal = !existing;
     const raw = Number(form.target);
     if (personal && (!Number.isFinite(raw) || raw <= 0)) {
       form.error = "Give it a goal greater than zero.";
@@ -586,7 +453,6 @@ export function openEditorSheet(host, { state, habitId, me, today, onDone, v2 = 
             + ". Bring that one back so its history comes with it, or start a brand-new one instead.",
           confirmLabel: "Bring it back",
           cancelLabel: "Start fresh",
-          v2,
         });
         if (bring) { form.habitId = rid; form.isNew = false; }
       }

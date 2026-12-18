@@ -57,23 +57,17 @@ const UNDERNEATH = {
 
 /** Sleep is stored in minutes; nobody enters sleep in minutes. */
 const SCALE = {
-  [METRIC.SLEEP]: { to: (v) => Math.round((v / 60) * 100) / 100, from: (v) => Math.round(v * 60), unit: "hours", step: 0.25 },
-};
-const UNIT = {
-  [METRIC.STEPS]: "steps", [METRIC.PUFFS]: "puffs", [METRIC.SESSIONS]: "times",
-  [METRIC.ACTIVE_CALORIES]: "kcal", [METRIC.SCREEN_MINUTES]: "minutes", [METRIC.AMOUNT]: "",
-  [METRIC.APP_OPENS]: "opens",
+  [METRIC.SLEEP]: { to: (v) => Math.round((v / 60) * 100) / 100, from: (v) => Math.round(v * 60), step: 0.25 },
 };
 
 export function openLogSheet(host, {
   state, habit, me, today, onSaved,
-  // The v2 layer: the same sheet and rules, plus every entry listed with its time and removable on
-  // its own, and the counter catch worked out into a reading. See logview.js.
-  v2 = false, now = Date.now(),
+  // Every entry is listed with its time and removable on its own, and the counter catch is worked out
+  // into a reading. See logview.js.
+  now = Date.now(),
 }) {
   const isSum = habit.aggregate === AGGREGATE.SUM;
   const scale = SCALE[habit.metric];
-  const unit = scale ? scale.unit : (UNIT[habit.metric] || "");
   const src = sourceFor(state, habit, me);
   const automatic = AUTOMATIC_SOURCES.has(src);
   const underneath = UNDERNEATH[src] || "the sensor";
@@ -178,7 +172,7 @@ export function openLogSheet(host, {
     for (let d = addDays(today, -(isoDayOfWeek(today) - 1)); d <= today; d = addDays(d, 1)) weekDays.push(d);
   }
 
-  const sheet = openSheet(host, { variant: v2 ? "v2" : null });
+  const sheet = openSheet(host, { variant: "v2" });
   paint();
 
   function bump(by) {
@@ -229,7 +223,7 @@ export function openLogSheet(host, {
     );
   }
 
-  function paintV2() {
+  function paint() {
     const head = logHeader({
       name: habit.name, direction: habit.direction, period: habit.period, metric: habit.metric,
       target, current, when: day === today ? null : when(),
@@ -316,149 +310,6 @@ export function openLogSheet(host, {
       busy = false;
       paint();
     }
-  }
-
-  function paint() {
-    if (v2) return paintV2();
-    sheet.paint(
-      el("div.sheet-head",
-        el("span.card-icon", habit.icon || "◆"),
-        el("span.sheet-title", habit.name || "Habit"),
-      ),
-
-      // The days of the week, for steps kept by hand. Today is last and lit; earlier days are
-      // the ones this exists for. Choosing one re-aims the whole sheet at it.
-      allWeek && weekDays.length > 1
-        ? el("div.log-days", weekDays.map((d) => el("button.log-day" + (d === day ? ".is-on" : ""), {
-            onclick: () => { aim(d); paint(); },
-            "aria-pressed": d === day ? "true" : "false",
-          }, d === today ? "Today" : fmt.dayLabel(d).split(",")[0])))
-        : null,
-
-      el("p.sheet-now",
-        current == null
-          ? "Nothing logged " + when() + " yet."
-          : (scale ? scale.to(current) : current) + " " + unit + " "
-            + when() + " · "
-            + (habit.direction === AT_MOST ? "limit " : "goal ")
-            + (scale ? scale.to(target) : target),
-      ),
-
-      // When the vape was last logged, so a stale count is visibly stale. Read fresh on every
-      // paint: an entry saved a moment ago is the newest thing in the log.
-      isMeter
-        ? el("p.note-inline.log-updated", (() => {
-            const at = lastTypedAt(state, habit, me);
-            return at ? "Last updated " + fmt.updatedLabel(at) : "Never updated yet.";
-          })())
-        : null,
-
-      // Two doors, named and shown rather than a default with a link hidden under the field. Typing
-      // the vape's counter (thousands) into "puffs today" was landing as one ruinous day nobody
-      // could correct, so the choice is made explicit and the guard below backs it up.
-      isMeter
-        ? el("div.log-mode", { role: "tablist", "aria-label": "How to enter it" },
-            el("button.log-mode-btn" + (meter ? ".on" : ""), {
-              type: "button", role: "tab", "aria-selected": meter ? "true" : "false",
-              onclick: () => { if (!meter) { meter = true; suspect = null; error = ""; paint(); } },
-            }, "Counter reading"),
-            el("button.log-mode-btn" + (!meter ? ".on" : ""), {
-              type: "button", role: "tab", "aria-selected": !meter ? "true" : "false",
-              onclick: () => { if (meter) { meter = false; suspect = null; error = ""; paint(); } },
-            }, "Puffs today"),
-          )
-        : null,
-
-      meter
-        ? meterField()
-        : byClock
-        ? el("div.field",
-            el("span.field-label", "Fell asleep \u2192 woke up"),
-            el("div.night-times",
-              el("input", { type: "time", value: bedAt, oninput: (e) => { bedAt = e.target.value; } }),
-              el("span.season-arrow", "\u2192"),
-              el("input", { type: "time", value: wokeAt, oninput: (e) => { wokeAt = e.target.value; } }),
-            ),
-            (() => { const w = nightWindow(); return w
-              ? el("p.note-inline", fmt.value(METRIC.SLEEP, Math.round((w.end - w.start) / 60_000)) + " \u00b7 the night before, when bedtime is after the wake time")
-              : el("p.note-inline", "Bedtime, then wake time."); })(),
-          )
-        : el("label.field",
-            el("span.field-label", isSum ? "Add how many?" : "What's the total now?"),
-            el("div.stepper",
-              el("button.step", { onclick: () => bump(-1), "aria-label": "Less" }, "−"),
-              el("input", {
-                type: "number", min: "0", inputmode: "decimal",
-                step: scale ? scale.step : 1,
-                value: amount,
-                oninput: (e) => { amount = e.target.value; suspect = null; },
-              }),
-              el("button.step", { onclick: () => bump(1), "aria-label": "More" }, "+"),
-            ),
-          ),
-      meter || byClock ? null : unit ? el("p.note-inline", unit) : null,
-      habit.metric === METRIC.SLEEP
-        ? el("button.link", { onclick: () => { byClock = !byClock; paint(); } },
-            byClock ? "Enter the hours instead" : "Enter bedtime and wake time instead")
-        : null,
-
-      canDeclareNone
-        ? el("button.tap.tap-quiet", { onclick: () => save(0), disabled: busy },
-            "None " + when())
-        : null,
-
-      // Take back what you typed.
-      //
-      // Two things made this necessary and neither is obvious from inside the sheet. A number you
-      // type overrules every sensor for its day, permanently — which is right when a watch has
-      // over-counted and wrong ten minutes later when the watch has caught up and is correct. And
-      // on a habit that ADDS, nothing you type can ever bring a total down, so a mistyped 30 was
-      // there for good.
-      //
-      // Named with the number, because "Remove entry" does not tell you what you are about to
-      // lose, and this is the one control here that destroys something.
-      typed != null
-        ? el("button.link.danger",
-            { onclick: () => undo(), disabled: busy },
-            "Remove the " + (scale ? scale.to(typed) : typed) + " you entered " + when())
-        : null,
-      // What the day will say afterwards, before it says it.
-      //
-      // The two outcomes are nothing alike and only one of them is what anybody pictures. On an
-      // automatic habit the watch's own reading is underneath and takes back over. On one you keep
-      // by hand there is nothing underneath, and a day with no entry is a MISS — which is a rule
-      // this app applies on purpose and a surprise to meet by accident, through a button you
-      // pressed to fix something.
-      typed != null
-        ? el("p.note-inline", automatic
-            ? "The day goes back to whatever " + underneath + " reported."
-            : "That leaves nothing logged " + when() + ", which counts as a miss until you enter "
-              + "something.")
-        : null,
-
-      error ? el("p.err", error) : null,
-
-      // The counter-vs-count catch. A number that dwarfs the day's ceiling is held here, not saved:
-      // switch to the counter (its real home, pre-filled) or, if it truly was that kind of day, log
-      // it anyway. Replaces the normal actions so the choice cannot be skipped past.
-      suspect != null
-        ? el("div.log-guard",
-            el("p.log-guard-text",
-              Number(suspect).toLocaleString() + " looks like your vape’s counter, not today’s puffs."),
-            el("div.sheet-actions",
-              el("button.tap", {
-                onclick: () => { meter = true; reading = String(suspect); suspect = null; error = ""; paint(); },
-              }, "Read the counter"),
-              el("button.ghost", { onclick: () => save(suspect), disabled: busy },
-                "Log " + Number(suspect).toLocaleString() + " anyway"),
-            ),
-          )
-        : el("div.sheet-actions",
-            el("button.ghost", { onclick: () => sheet.close() }, "Cancel"),
-            el("button.tap", { onclick: () => save(), disabled: busy },
-              busy ? "Saving…" : isSum && !meter ? "Add it" : day === today ? "Save" : "Save for " + fmt.dayLabel(day).split(",")[0]),
-          ),
-    );
   }
 
   /**

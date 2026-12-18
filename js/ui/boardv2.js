@@ -76,11 +76,9 @@ export function boardV2(ctx, extras = {}) {
     extras.beacon || null,
 
     el("div.v2-board-links",
-      // Season standings live in the Season sheet now (the chip above). Awards opens the v2 case,
+      // Season standings live in the Season sheet now (the chip above). Awards opens the case,
       // which also lives on Me.
-      ctx.onAwards || ctx.onBoardView
-        ? el("button.v2-link", { type: "button", onclick: () => (ctx.onAwards ? ctx.onAwards() : ctx.onBoardView("awards")) }, "Awards")
-        : null,
+      ctx.onAwards ? el("button.v2-link", { type: "button", onclick: () => ctx.onAwards() }, "Awards") : null,
       ctx.onScoring ? el("button.v2-link", { type: "button", onclick: () => ctx.onScoring() }, "How scoring works") : null,
       ctx.onTravel ? el("button.v2-link", { type: "button", onclick: () => ctx.onTravel() }, "Travel mode") : null,
     ),

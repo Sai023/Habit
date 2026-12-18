@@ -244,8 +244,6 @@ export function settingsModel({ state, me, today, caps = {}, phone = null, pause
     inApp ? onPhone("advanced", "Advanced", "Per-app limits, the breathing screen and diagnostics", "advanced",
       { keywords: ["breathe", "breathing", "diagnostics"] }) : null,
     inApp && !caps.meTab ? row("me", "Me (preview)", "Your level, awards and runs", { kind: "me" }) : null,
-    row("screens", "Back to the current screens", "The screens as they were before the preview", { kind: "screens" },
-      { keywords: ["old design", "old screens", "previous version", "classic", "preview", "new screens"] }),
   ]);
 
   if (inApp) {

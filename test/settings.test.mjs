@@ -79,7 +79,7 @@ test("nothing is lost: every setting from both old screens is on the screen or f
     // the old web menu
     ["my goals", "goals"], ["steps", "habit:steps"], ["workouts", "habit:gym"],
     ["sleep", "habit:sleep"], ["savings", "habit:save"], ["people", "people"],
-    ["merge", "merge"], ["invite", "invite"], ["current screens", "screens"], ["travel mode", "travel"],
+    ["merge", "merge"], ["invite", "invite"], ["travel mode", "travel"],
     ["seasons", "seasons"], ["how scoring works", "scoring"],
     // the phone's Settings, and every page under it
     ["daily budget", "budget"], ["slowed apps", "apps"], ["take a break", "app-break"], ["own daily limit", "app-limit"],
@@ -96,7 +96,7 @@ test("nothing is lost: every setting from both old screens is on the screen or f
     .map(([query, id]) => query + " -> " + id + " (got " + found(m, query).slice(0, 3).join(", ") + ")");
   assert.deepEqual(missing, []);
   const onScreen = ["goals", "habit:puffs", "budget", "apps", "focusHours", "checkIn", "evening", "moments",
-    "people", "invite", "name", "travel", "seasons", "scoring", "health", "backup", "advanced", "screens", "leave"];
+    "people", "invite", "name", "travel", "seasons", "scoring", "health", "backup", "advanced", "leave"];
   for (const id of onScreen) assert.ok(rowOf(m, id), "a row for " + id);
 });
 
@@ -107,7 +107,7 @@ test("everyday words find the right thing", () => {
     ["export", "backup"], ["import", "restore"], ["notification", "evening"], ["reminder", "reminders"],
     ["reminder", "evening"], ["screen time limit", "budget"], ["vaping", "habit:puffs"], ["gym", "habit:gym"],
     ["nickname", "name"], ["friend", "invite"], ["samsung", "health"], ["steps not updating", "sync"],
-    ["instagram", "apps"], ["target", "goals"], ["old design", "screens"],
+    ["instagram", "apps"], ["target", "goals"],
   ];
   const wrong = WORDS.filter(([q, id]) => !found(m, q).slice(0, 4).includes(id))
     .map(([q, id]) => q + " -> " + id + " (got " + found(m, q).slice(0, 4).join(", ") + ")");
@@ -186,7 +186,8 @@ test("a phone that sends nothing shows rows without values, and never claims all
 
 test("in a browser there is nothing about the phone, on the screen or in search", () => {
   const m = model({ caps: BROWSER, phone: null });
-  assert.deepEqual(m.sections.map((s) => s.id), ["habits", "group", "season", "more"]);
+  // (No "More" heading: what was in it in a browser was the switch back to the old screens, now gone.)
+  assert.deepEqual(m.sections.map((s) => s.id), ["habits", "group", "season"]);
   assert.ok(!rows(m).some((r) => r.action.kind === "phone"));
   assert.ok(!m.index.some((e) => e.action.kind === "phone"));
   assert.deepEqual(found(m, "daily budget"), []);

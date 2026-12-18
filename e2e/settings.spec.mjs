@@ -6,7 +6,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -51,7 +51,7 @@ test("one gear on Today, Board and Me opens Settings, and the menu button is gon
 test("in a browser it shows the group's settings and nothing about the phone", async ({ page }) => {
   await page.goto(DEMO);
   await openSettings(page);
-  for (const id of ["goals", "habit:urges", "people", "invite", "travel", "seasons", "scoring", "screens"]) {
+  for (const id of ["goals", "habit:urges", "people", "invite", "travel", "seasons", "scoring"]) {
     await expect(setting(page, id)).toBeVisible();
   }
   // A group's habits are not added or retired from here.
@@ -110,15 +110,6 @@ test("in the demo a change is still refused", async ({ page }) => {
   await setting(page, "habit:steps").click();
   await expect(page.locator(".problem")).toContainText("This is example data");
   await expect(page.locator(".sheet-layer")).toHaveCount(1);
-});
-
-test("back to the current screens switches the screens", async ({ page }) => {
-  await page.goto(DEMO);
-  await openSettings(page);
-  await setting(page, "screens").click();
-  await expect(page.locator(".sheet-layer")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
-  await expect(page.locator(".v2-dial")).toHaveCount(0);
 });
 
 // ---- inside the app ----------------------------------------------------------

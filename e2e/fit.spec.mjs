@@ -8,7 +8,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 // The narrowest phone still in use, two common ones, and the widest a phone gets.
 const PHONES = [320, 360, 390, 412];

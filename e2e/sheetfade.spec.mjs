@@ -10,7 +10,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 // The narrowest phones, the one this was seen on, and a tall one.
 const PHONES = [[320, 568], [365, 627], [411, 707]];

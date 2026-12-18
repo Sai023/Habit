@@ -23,23 +23,21 @@ async function toBottom(page) {
   return at;
 }
 
-for (const [screens, url] of [["current screens", "/?demo=1&v2=0"], ["new screens", "/?demo=1&v2=1"]]) {
-  test(`${screens}: a tab you switch to starts at its top`, async ({ page }) => {
-    await page.goto(url);
-    const tab = (name) => page.locator("nav.nav .nav-btn", { hasText: name });
+test("a tab you switch to starts at its top", async ({ page }) => {
+  await page.goto("/?demo=1");
+  const tab = (name) => page.locator("nav.nav .nav-btn", { hasText: name });
 
-    await tab("Board").click();
-    await expect(tab("Board")).toHaveAttribute("aria-current", "page");
-    await toBottom(page);
+  await tab("Board").click();
+  await expect(tab("Board")).toHaveAttribute("aria-current", "page");
+  await toBottom(page);
 
-    await tab("Today").click();
-    await expect(tab("Today")).toHaveAttribute("aria-current", "page");
-    expect(await scrollY(page)).toBe(0);
-  });
-}
+  await tab("Today").click();
+  await expect(tab("Today")).toHaveAttribute("aria-current", "page");
+  expect(await scrollY(page)).toBe(0);
+});
 
 test("in the app, a tab picked on the shell's bar starts at its top too", async ({ page }) => {
-  await page.goto("/?demo=1&v2=1");
+  await page.goto("/?demo=1");
   await expect(page.locator(".v2-dial")).toBeVisible();
   // What Pause says when it hosts the page, and what its tab bar says when tapped.
   await page.evaluate(() => window.HabitBridge.onBridgeReady(JSON.stringify({ embedded: true, meTab: true })));

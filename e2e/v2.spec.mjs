@@ -1,11 +1,14 @@
-// v2.spec.mjs — the same seam as smoke.spec.mjs, for the new screens (?v2=1).
+// v2.spec.mjs — does the real engine's output actually reach the screen.
 //
-// The new screens are built to become the default, and until now nothing opened them in a browser:
-// their words are tested in test/, but whether any of it reaches the screen was not.
+// Runs against ?demo=1: a real event log through the real engine (see js/ui/demo.js), never
+// IndexedDB, and every write refused with a banner rather than silently doing nothing. That refusal
+// is itself a real code path (demoBlocked() in app.js) that a click has to actually reach through
+// dom.js's rendering and app.js's event wiring, which is exactly the seam the engine-only tests in
+// test/ cannot see. The words are tested there; whether any of it reaches the screen is tested here.
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 // Drawn for a phone, so tested at one.
 test.use({ viewport: { width: 390, height: 844 } });

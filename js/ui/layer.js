@@ -1,9 +1,9 @@
-// layer.js — the top of every v2 sheet: a grabber, a title, an optional line under it, and Close.
+// layer.js — the top of every layered sheet: a grabber, a title, an optional line under it, and Close.
 //
 // Stacking, the backdrop, and Back closing the top layer are already sheet.js's job and stay
-// there; this is only the header every v2 layer shares, so twenty sheets cannot drift into twenty
+// there; this is only the header every layer shares, so twenty sheets cannot drift into twenty
 // slightly different tops. Thin by design: no decisions, just structure and the v2 classes in
-// app.css. Nothing uses it until the v2 screens switch on.
+// app.css.
 
 import { el } from "../dom.js";
 

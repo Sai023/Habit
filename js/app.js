@@ -15,7 +15,6 @@ import { workoutLog } from "./workout.js";
 import { windowsToRead } from "./vitals.js";
 import { HABIT_DEFAULTS, PERIOD, MAX_BACKFILL_DAYS } from "./schema.js";
 import { installBridge, caps, isNative, setSyncConfig, onAppResume, shellToday, openSignIn, setIdentity } from "./bridge.js";
-import { V2_KEY, v2From, v2ToStore } from "./flags.js";
 import { showProblem, showNote } from "./ui/problem.js";
 import { watchForUpdates } from "./update.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_SIGN_IN } from "./config.js";
@@ -35,24 +34,9 @@ const isDemo = params.get("demo") === "1";
 const inviteParam = params.get("i")
   || (location.pathname.startsWith("/i/") ? location.pathname.slice(3) : null);
 
-/**
- * Whether this device shows the new screens. They are the default: `?v2=0` chooses the current
- * screens and is remembered, `?v2=1` chooses the new ones again, and Settings (the menu on the
- * current screens) has the same switch for a phone with no address bar. See flags.js.
- */
-function readV2() {
-  let stored = null;
-  try { stored = localStorage.getItem(V2_KEY); } catch { /* storage blocked: the address decides, else the new screens */ }
-  const put = v2ToStore(location.search);
-  if (put != null) { try { localStorage.setItem(V2_KEY, put); } catch { /* this session only */ } }
-  return v2From(location.search, stored);
-}
-
 const ui = {
-  v2: readV2(),
   tab: params.get("tab") || "today",
   sync: { state: "LOCAL_ONLY", queued: 0 },
-  boardView: "week",
   // A sync the person asked for, still running. Separate from sync.state, which describes the
   // page's own connection and knows nothing about the shell reading a sensor.
   syncing: false,
@@ -94,15 +78,15 @@ function paint() {
     ...ctx, ...ui, now: Date.now(), embedded: caps().embedded,
     focusSettings: caps().focusSettings,
     manualSync: caps().manualSync,
-    onScoring, onWorkout, onChooseProgram, onLevel, onWeekRow, onAwards,
+    onScoring, onWorkout, onLevel, onWeekRow, onAwards,
     syncing: ui.syncing,
-    onTab, onStart, onFixSync, onEditHabit, onEditGoals, onOpenHabits, onLog, onSchedule, onSeasons, onHabitDetail,
-    onOpenSettings, onOpenFocus, onBoardCategory, onBoardView, onSyncNow, onTravel,
+    onTab, onStart, onFixSync, onEditGoals, onOpenHabits, onLog, onSchedule, onSeasons, onHabitDetail,
+    onOpenSettings, onOpenFocus, onSyncNow, onTravel,
     onPauseOff: caps().settingsPages ? () => onPhoneSetting("accessibility") : null,
     onReorderMode, onReorder,
-    // The v2 Today, behind its switch. `pause` is what the shell last said about Pause (null from
-    // an older shell or a browser, which is not the same as off).
-    v2: ui.v2, meIsTab: !!caps().meTab, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
+    // `pause` is what the shell last said about Pause (null from an older shell or a browser, which
+    // is not the same as off).
+    meIsTab: !!caps().meTab, pause: shellToday().pause, onScoreSheet, onVersus, onSeasonSheet, onCheer, onNudge,
     signInInvite: signInInviteForToday(),
   });
   updateSettings();
@@ -295,7 +279,6 @@ const onWorkout = guard("workout", async () => {
     onDone: () => refresh(),
     onChooseProgram,
     onHistory,
-    v2: ui.v2,
     habit,
   });
 });
@@ -307,7 +290,6 @@ const onHistory = guard("history", async () => {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onExercise,
     onDone: () => {},
-    v2: ui.v2,
   });
 });
 
@@ -322,7 +304,6 @@ const onOpenWorkout = guard("workout detail", async (day, sessionId) => {
     openAt: { day, sessionId }, standalone: true,
     onExercise,
     onDone: () => {},
-    v2: ui.v2,
   });
 });
 
@@ -333,7 +314,6 @@ const onExercise = guard("exercise", async (exerciseId) => {
     state: ctx.state, me: ctx.me, today: ctx.today, exerciseId,
     onOpenWorkout,
     onDone: () => {},
-    v2: ui.v2,
   });
 });
 
@@ -344,7 +324,6 @@ const onChooseProgram = guard("program", async () => {
   openProgramSheet(document.body, {
     state: ctx.state, me: ctx.me,
     onDone: () => refresh(),
-    v2: ui.v2,
   });
 });
 
@@ -352,17 +331,17 @@ const onChooseProgram = guard("program", async () => {
 const onScoring = guard("scoring", async () => {
   const { openScoringSheet } = await import("./ui/scoringsheet.js");
   openScoringSheet(document.body, {
-    state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {}, v2: ui.v2,
+    state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {},
   });
 });
 
 /** One person's week, itemised: the days as bars and every habit as a count. */
 const onWeekRow = guard("week", async (row) => {
   const { openWeekSheet } = await import("./ui/weeksheet.js");
-  openWeekSheet(document.body, { row, ctx, onDone: () => {}, v2: ui.v2 });
+  openWeekSheet(document.body, { row, ctx, onDone: () => {} });
 });
 
-/** The v2 Season sheet, from the Board's Season chip: standings, all time, the seasons, the schedule. */
+/** The Season sheet, from the Board's Season chip: standings, all time, the seasons, the schedule. */
 const onSeasonSheet = guard("the season", async () => {
   const { openSeasonV2Sheet } = await import("./ui/seasonv2sheet.js");
   openSeasonV2Sheet(document.body, {
@@ -371,18 +350,13 @@ const onSeasonSheet = guard("the season", async () => {
   });
 });
 
-/** Your level: where you stand, what the next one asks, and the titles. The v2 layer when v2 is on. */
+/** Your level: where you stand, what the next one asks, and the titles. */
 const onLevel = guard("level", async () => {
-  if (ui.v2) {
-    const { openLevelV2Sheet } = await import("./ui/awardsv2sheet.js");
-    openLevelV2Sheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
-    return;
-  }
-  const { openLevelSheet } = await import("./ui/levelsheet.js");
-  openLevelSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
+  const { openLevelV2Sheet } = await import("./ui/awardsv2sheet.js");
+  openLevelV2Sheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
 });
 
-/** The awards case (v2): the medal held now, the four streak medals, each habit's own four. */
+/** The awards case: the medal held now, the four streak medals, each habit's own four. */
 const onAwards = guard("awards", async () => {
   const { openAwardsSheet } = await import("./ui/awardsv2sheet.js");
   openAwardsSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, onDone: () => {} });
@@ -406,7 +380,7 @@ function markAwardSeen(memberId, key) {
 async function celebrateV2() {
   if (!ctx || ctx.demo || document.querySelector(".sheet-layer")) return;
   const [{ lifetime }, { seenLevel, markSeen, levelUpDue }, { awards }, { dueAward, awardKey }, sheets] = await Promise.all([
-    import("./levels.js"), import("./ui/levelsheet.js"), import("./awards.js"), import("./awardsv2.js"), import("./ui/awardsv2sheet.js"),
+    import("./levels.js"), import("./ui/levelseen.js"), import("./awards.js"), import("./awardsv2.js"), import("./ui/awardsv2sheet.js"),
   ]);
   const life = lifetime(ctx.state, ctx.me, ctx.today);
   const from = seenLevel(ctx.me);
@@ -431,20 +405,7 @@ async function celebrateV2() {
  */
 async function celebrateLevelUp() {
   if (!ctx || ctx.demo || onboarding || caps().headless || document.querySelector(".sheet-layer")) return;
-  if (ui.v2) {
-    try { await celebrateV2(); } catch (err) { console.warn("[moment]", err); }
-    return;
-  }
-  try {
-    const [{ lifetime }, { levelUpDue, openLevelSheet }] = await Promise.all([
-      import("./levels.js"), import("./ui/levelsheet.js"),
-    ]);
-    const life = lifetime(ctx.state, ctx.me, ctx.today);
-    if (!levelUpDue(ctx.me, life.level)) return;
-    openLevelSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, celebrate: true, onDone: () => {} });
-  } catch (err) {
-    console.warn("[level]", err);
-  }
+  try { await celebrateV2(); } catch (err) { console.warn("[moment]", err); }
 }
 
 /**
@@ -475,17 +436,12 @@ async function showLevelIfAsked() {
   if (document.querySelector(".sheet-layer")) return; // another sheet is up; try again next paint
   levelAsked = false;
   try {
-    if (ui.v2) {
-      const [{ lifetime }, { markSeen }, { openLevelMoment }] = await Promise.all([
-        import("./levels.js"), import("./ui/levelsheet.js"), import("./ui/awardsv2sheet.js"),
-      ]);
-      const level = lifetime(ctx.state, ctx.me, ctx.today).level;
-      markSeen(ctx.me, level);
-      openLevelMoment(document.body, { level, from: level - 1, onDone: () => {} });
-      return;
-    }
-    const { openLevelSheet } = await import("./ui/levelsheet.js");
-    openLevelSheet(document.body, { state: ctx.state, me: ctx.me, today: ctx.today, celebrate: true, onDone: () => {} });
+    const [{ lifetime }, { markSeen }, { openLevelMoment }] = await Promise.all([
+      import("./levels.js"), import("./ui/levelseen.js"), import("./ui/awardsv2sheet.js"),
+    ]);
+    const level = lifetime(ctx.state, ctx.me, ctx.today).level;
+    markSeen(ctx.me, level);
+    openLevelMoment(document.body, { level, from: level - 1, onDone: () => {} });
   } catch (err) {
     console.warn("[level]", err);
   }
@@ -511,7 +467,7 @@ async function onLog(habitOrId) {
   openLogSheet(document.body, {
     state: ctx.state, habit, me: ctx.me, today: ctx.today,
     onSaved: () => refresh(),
-    v2: ui.v2, now: Date.now(),
+    now: Date.now(),
   });
 }
 
@@ -541,7 +497,6 @@ async function showGoals(firstRun = false, focus = null) {
     // way in that a habit tap used to land on directly.
     onEditHabit,
     onDone: () => refresh(),
-    v2: ui.v2,
   });
 }
 
@@ -561,7 +516,6 @@ async function onEditHabit(habitId) {
     today: ctx.today,
     habitId: habitId || null, // null means new
     onDone: () => refresh(),
-    v2: ui.v2,
   });
 }
 
@@ -590,8 +544,8 @@ const onPhoneSetting = guard("phone settings", async (page) => {
 });
 
 /**
- * v2: one Settings screen for the group, this phone and the app. It opens in the demo too, where
- * each change inside it is refused on its own, the same as anywhere else.
+ * One Settings screen for the group, this phone and the app. It opens in the demo too, where each
+ * change inside it is refused on its own, the same as anywhere else.
  */
 async function openSettingsScreen() {
   if (!ctx || settingsScreen || settingsOpening) return;
@@ -603,7 +557,7 @@ async function openSettingsScreen() {
       actions: {
         goals: onEditGoals, invite: onInvite, merge: onMergeMember,
         travel: onTravel, seasons: onSeasons, scoring: onScoring,
-        screens: () => onToggleV2(false), me: () => onTab("me"), phone: onPhoneSetting, account: onAccount,
+        me: () => onTab("me"), phone: onPhoneSetting, account: onAccount,
       },
       onClosed: () => { settingsScreen = null; refresh(); },
     });
@@ -612,40 +566,10 @@ async function openSettingsScreen() {
   }
 }
 
-/** The menu: the v2 Settings screen, or the current screens' habit list and goals. */
-const onOpenHabits = guard("menu", async () => {
-  if (ui.v2) { await openSettingsScreen(); return; }
-  if (demoBlocked()) return;
-  const { openHabitsSheet } = await import("./ui/habitsheet.js");
-  openHabitsSheet(document.body, {
-    state: ctx.state,
-    me: ctx.me,
-    today: ctx.today,
-    embedded: caps().embedded,
-    onEditHabit,
-    onEditGoals,
-    onOpenSettings,
-    onInvite,
-    onMergeMember,
-    v2On: ui.v2,
-    onToggleV2,
-    // Inside Pause the shell draws the tabs, and Me is not one of them until 7.9.
-    onOpenMe: ui.v2 && caps().embedded && !caps().meTab ? () => onTab("me") : null,
-    onClosed: () => refresh(),
-  });
-});
+/** The menu: the Settings screen. */
+const onOpenHabits = guard("menu", () => openSettingsScreen());
 
-/** Switch the v2 Today on or off on this device. A view preference: nothing reaches the log. */
-function onToggleV2(on) {
-  ui.v2 = !!on;
-  ui.reordering = false;
-  try { localStorage.setItem(V2_KEY, ui.v2 ? "1" : "0"); } catch { /* this session only */ }
-  paint();
-  // The shell's third tab follows this switch (Insights, or Me), so it hears about it now.
-  if (ctx && !ctx.demo) tellShellSummary(ctx.state, ctx.me);
-}
-
-/** The v2 Board's layer for one other person: you against them, habit by habit. */
+/** The Board's layer for one other person: you against them, habit by habit. */
 const onVersus = guard("the comparison", async (memberId) => {
   const { openVersusSheet } = await import("./ui/versussheet.js");
   openVersusSheet(document.body, {
@@ -671,7 +595,7 @@ const onNudge = guard("the nudge", async (to, habitIds) => {
   await refresh();
 });
 
-/** The v2 score sheet: why today's number is what it is, one meter per habit. */
+/** The score sheet: why today's number is what it is, one meter per habit. */
 const onScoreSheet = guard("the score", async () => {
   const { openScoreSheet } = await import("./ui/scoresheet.js");
   openScoreSheet(document.body, {
@@ -691,8 +615,8 @@ const onHabitDetail = guard("habit detail", async (habitId) => {
     // The Workouts habit's detail carries the program: today's session, and the log under a button.
     onWorkout: isDemo ? null : onWorkout, onChooseProgram: isDemo ? null : onChooseProgram, onHistory,
     onOpenWorkout,
-    // The v2 layer, with the phone's own minutes for the screen-time habit (local, never logged).
-    v2: ui.v2, phoneToday: shellToday().phoneToday, phoneHistory: shellToday().phoneHistory, now: Date.now(),
+    // The phone's own minutes for the screen-time habit (local, never logged).
+    phoneToday: shellToday().phoneToday, phoneHistory: shellToday().phoneHistory, now: Date.now(),
     onOpenFocus: caps().focusSettings && !isDemo ? onOpenFocus : null,
     onOpenFocusHours: caps().focusHoursLink && !isDemo ? onOpenFocusHours : null,
     onDone: () => refresh(),
@@ -706,7 +630,6 @@ const onTravel = guard("travel", async () => {
   openTravelSheet(document.body, {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onDone: () => refresh(),
-    v2: ui.v2,
   });
 });
 
@@ -722,7 +645,7 @@ const onInvite = guard("invite", async () => {
   const { openInviteSheet } = await import("./ui/invitesheet.js");
   const { identity } = await import("./store.js");
   const { code } = await identity();
-  openInviteSheet(document.body, { groupCode: code, onClosed: () => refresh(), v2: ui.v2 });
+  openInviteSheet(document.body, { groupCode: code, onClosed: () => refresh() });
 });
 
 /**
@@ -737,7 +660,6 @@ const onSeasons = guard("seasons", async () => {
     state: ctx.state, me: ctx.me, today: ctx.today,
     onSchedule,
     onDone: () => refresh(),
-    v2: ui.v2,
   });
 });
 
@@ -762,7 +684,7 @@ const onSchedule = guard("schedule", async () => {
   const running = !!(where && where.end && !where.ended);
   const after = running ? addDays(where.end, 1) : null;
   const chosen = await scheduleSheet(document.body, {
-    today: ctx.today, after, every: rule ? rule.every : null, running, v2: ui.v2,
+    today: ctx.today, after, every: rule ? rule.every : null, running,
   });
   if (!chosen) return;
   if (chosen.byHand) { await onNewSeason(); return; }
@@ -799,30 +721,12 @@ const onNewSeason = guard("season", async () => {
   const monday = thisMonday === ctx.today ? thisMonday : addDays(thisMonday, 7);
   const { weeks } = seasonTally(ctx.state, [...ctx.state.members.keys()], ctx.today);
 
-  const chosen = await seasonSheet(document.body, { monday, today: ctx.today, weeks, v2: ui.v2 });
+  const chosen = await seasonSheet(document.body, { monday, today: ctx.today, weeks });
   if (!chosen) return;
 
   await startNewSeason(chosen.from, chosen.weeks);
   await refresh();
 });
-
-/** Which slice of the board is showing. Kept in `ui` so it survives a sync repaint. */
-function onBoardCategory(category) {
-  ui.boardCategory = category;
-  paint();
-}
-
-/**
- * Which of the board's three views is showing: this week, all time, or the case.
- *
- * A string rather than the boolean it replaced, because there are three now — and a second boolean
- * is how a two-way switch quietly becomes a state machine nobody meant to write. Kept in `ui` so a
- * sync repaint does not bounce somebody back to the week.
- */
-function onBoardView(view) {
-  ui.boardView = view;
-  paint();
-}
 
 /**
  * Show [tab]. The tabs share one page, so a different one would open wherever the last had been
@@ -1013,8 +917,9 @@ async function tellShellSummary(state, memberId) {
     const [{ buildSummary, summarySignature }, { setSummary }] = await Promise.all([
       import("./summary.js"), import("./bridge.js"),
     ]);
-    // Whether this page is showing the v2 screens, so the shell can make its third tab Me.
-    const summary = { ...buildSummary(state, memberId, todayKey(state)), v2: !!ui.v2 };
+    // `v2` is what apps from 7.9 on read to make their third tab Me (the web's) instead of their own
+    // Insights. This page always shows the screens that tab belongs to, so it always says so.
+    const summary = { ...buildSummary(state, memberId, todayKey(state)), v2: true };
     const signature = summarySignature(summary);
     if (signature === lastSummary) return;
     lastSummary = signature;
@@ -1176,9 +1081,9 @@ async function keepAsked(next) {
   await db.setMeta(INVITE_KEY, next);
 }
 
-/** What the v2 Today needs to draw the line, or null while there should not be one. */
+/** What Today needs to draw the sign-in line, or null while there should not be one. */
 function signInInviteForToday() {
-  if (!ctx || ctx.demo || !ui.v2) return null;
+  if (!ctx || ctx.demo) return null;
   const ask = inviteToSignIn({
     available: accountState.available, signedIn: accountState.signedIn, asked: inviteAsked, now: Date.now(),
   });
@@ -1299,7 +1204,7 @@ const onAccount = guard("account", async () => {
   const status = await s.status();
   const { openAccountSheet } = await import("./ui/accountsheet.js");
   openAccountSheet(document.body, {
-    status, v2: ui.v2, browser: caps().embedded,
+    status, browser: caps().embedded,
     onSignIn: guard("sign-in", () => s.start()),
     onSignOut: guard("sign-out", async () => {
       await s.signOut();

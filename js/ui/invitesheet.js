@@ -17,8 +17,8 @@ import { layerHeader } from "./layer.js";
 import { inviteCode } from "../store.js";
 import { inviteLink } from "../setup-code.js";
 
-export function openInviteSheet(host, { groupCode, onClosed, v2 = false } = {}) {
-  const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); }, variant: v2 ? "v2" : null });
+export function openInviteSheet(host, { groupCode, onClosed } = {}) {
+  const sheet = openSheet(host, { onClose: () => { if (onClosed) onClosed(); }, variant: "v2" });
   let code = "";
   let link = "";
 
@@ -44,9 +44,7 @@ export function openInviteSheet(host, { groupCode, onClosed, v2 = false } = {}) 
     const lead = "Send them this. On a phone with Goal Buddy already installed, opening it goes straight "
       + "to joining — nothing to copy or paste.";
     const parts = [
-      v2
-        ? layerHeader({ title: "Invite someone", sub: lead, onClose: () => sheet.close(), grabber: false })
-        : [el("div.sheet-head", el("span.sheet-title", "Invite someone")), el("p.sheet-now", lead)],
+      layerHeader({ title: "Invite someone", sub: lead, onClose: () => sheet.close(), grabber: false }),
 
       el("div.codebox",
         el("div.codebox-label", "Invite link"),
@@ -83,8 +81,7 @@ export function openInviteSheet(host, { groupCode, onClosed, v2 = false } = {}) 
           )
         : null,
     ];
-    if (v2) sheet.paint(el("div.v2g.inv-v2", parts));
-    else sheet.paint(parts);
+    sheet.paint(el("div.v2g.inv-v2", parts));
   }
 
   paint();

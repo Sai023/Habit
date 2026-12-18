@@ -9,7 +9,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 const PHONES = [[320, 568], [365, 627], [411, 707]];
 
 let errors;

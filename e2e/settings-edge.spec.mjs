@@ -7,7 +7,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 test.use({ viewport: { width: 390, height: 844 } });
 

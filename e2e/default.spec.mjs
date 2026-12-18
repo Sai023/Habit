@@ -1,8 +1,9 @@
-// default.spec.mjs — the new screens are what a phone gets unless it chose the current ones.
+// default.spec.mjs — there is one set of screens, and nothing in the address or in storage changes it.
 //
-// The switch itself is tested in test/race.test.mjs. This is the part only a browser can show: what
-// opens with nothing in the address, whether a choice survives the next visit, and what a phone
-// that cannot store anything gets.
+// There used to be an older set that a phone could choose: `?v2=0` in the address, or Settings' "Back
+// to the current screens", with the choice remembered in storage. Both are gone. What this guards is
+// what the phones that made that choice now get (the screens, like everyone), and that opening the app
+// no longer writes anything about screens.
 
 import { test, expect } from "@playwright/test";
 
@@ -25,59 +26,40 @@ const menu = (page) => page.getByRole("button", { name: "Menu" });
 const gear = (page) => page.getByRole("button", { name: "Settings", exact: true });
 const stored = (page) => page.evaluate(() => localStorage.getItem("gb.v2"));
 
-async function expectNewScreens(page) {
+async function expectTheScreens(page) {
   await expect(dial(page)).toBeVisible();
   await expect(gear(page)).toHaveCount(1);
   await expect(menu(page)).toHaveCount(0);
 }
 
-async function expectCurrentScreens(page) {
-  await expect(menu(page)).toBeVisible();
-  await expect(dial(page)).toHaveCount(0);
-}
-
-test("a phone that has chosen nothing gets the new screens, and nothing is stored for having opened it", async ({ page }) => {
+test("opening the app draws the screens, and stores nothing about them", async ({ page }) => {
   await page.goto("/?demo=1");
-  await expectNewScreens(page);
+  await expectTheScreens(page);
   expect(await stored(page)).toBeNull();
 });
 
-test("choosing the current screens sticks to the next visit, and so does choosing the new ones", async ({ page }) => {
+test("a phone that chose the older screens, in the address or in storage, gets these ones", async ({ page }) => {
+  // What such a phone holds: the stored choice, and for good measure the address that made it.
+  await page.addInitScript(() => { try { localStorage.setItem("gb.v2", "0"); } catch { /* none */ } });
   await page.goto("/?demo=1&v2=0");
-  await expectCurrentScreens(page);
-  expect(await stored(page)).toBe("0");
-
-  await page.goto("/?demo=1");                       // nothing in the address: the stored choice stands
-  await expectCurrentScreens(page);
-
-  await page.goto("/?demo=1&v2=1");
-  await expectNewScreens(page);
-  expect(await stored(page)).toBe("1");
+  await expectTheScreens(page);
 
   await page.goto("/?demo=1");
-  await expectNewScreens(page);
+  await expectTheScreens(page);
 });
 
-// The way forward again is the current screens' menu ("Try the new Today"), which the demo refuses to
-// open (it is example data), so a browser test cannot press it; ?v2=1 above is the same choice.
-test("from the default, Settings goes back to the current screens, and that choice survives a restart", async ({ page }) => {
+test("Settings has no way back to older screens", async ({ page }) => {
   await page.goto("/?demo=1");
-  await expectNewScreens(page);
-
   await gear(page).click();
-  await page.locator('.sheet-layer [data-setting="screens"]').click();
-  await expect(page.locator(".sheet-layer")).toHaveCount(0);
-  await expectCurrentScreens(page);
-  expect(await stored(page)).toBe("0");
-
-  await page.reload();                               // the choice survives a restart of the app
-  await expectCurrentScreens(page);
+  await expect(page.locator(".sheet-layer .v2-settings")).toBeVisible();
+  await expect(page.locator('.sheet-layer [data-setting="screens"]')).toHaveCount(0);
+  await expect(page.locator(".sheet-layer")).not.toContainText(/current screens/i);
 });
 
-test("a phone that cannot store anything still gets the new screens, and nothing breaks", async ({ page }) => {
+test("a phone that cannot store anything still gets the screens, and nothing breaks", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
   });
   await page.goto("/?demo=1");
-  await expectNewScreens(page);
+  await expectTheScreens(page);
 });

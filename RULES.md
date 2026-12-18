@@ -178,11 +178,11 @@ on the wrong one.
 | Each level asks 25 more than the last, from 300; Level 100 is the top | `js/levels.js` — `gapTo`, `thresholdFor`, `LEVEL_MAX` | `test/levels.test.mjs` |
 | A level begins ON its threshold | `js/levels.js` — `levelFor` | `test/levels.test.mjs` |
 | The join day is on the member and a rename does not move it | `js/habits.js` — `T.MEMBER` replay (`since`) | `test/levels.test.mjs` |
-| A level-up is celebrated once, and never on the first sight of a level | `js/ui/levelsheet.js` — `levelUpDue` | — (UI; verified by hand) |
+| A level-up is celebrated once, and never on the first sight of a level | `js/ui/levelseen.js` — `levelUpDue` | — (UI; verified by hand) |
 | The day a level was reached is remembered by the walk, so "yesterday" is true | `js/levels.js` — `lifetime` (`reached`) | `test/levels.test.mjs` |
 | A level reached overnight is a notice for the morning after (and two more), once per level, your own only | `js/notices.js` — `levelNotice` | `test/levels.test.mjs` |
 | A headless page celebrates nothing and marks nothing seen | `js/app.js` — `celebrateLevelUp`, `caps().headless` | — (UI; verified by hand) |
-| Levels rank nobody; the board still orders on the week | `js/ui/dashboard.js` — `rowLevel` | `test/habits.test.mjs` (ranking) |
+| Levels rank nobody; the board still orders on the week | `js/race.js` — `raceLanes` | `test/race.test.mjs`, `test/habits.test.mjs` (ranking) |
 | The bar and ring draw THIS level and start again at every level; the total is its own number | `js/levels.js` — `levelFor` (`pct`) | `test/levels.test.mjs` |
 | A fact about you has a floor below which it is absent, and is worded once, for you only | `js/facts.js` — `factsAbout` | `test/facts.test.mjs` |
 
@@ -232,7 +232,7 @@ on the wrong one.
 | A celebration's medal and gaps give way to the page's height, so its button is on screen on a small phone | `css/app.css` — `.v2-cele-*` (`--shell-vh`) | `e2e/sheetfade.spec.mjs` |
 | Nothing on a habit's page is wider than the page: the grain toggle and the date range wrap | `css/app.css` — `.hd-controls` | `e2e/fit.spec.mjs` |
 | "How scoring works" is short and plain: a word budget on the page, each section and each sentence, no builders' words ("currency", "pot", "judged", "pace"), rules without their reasons, and every number taken from the engine (weights, bonus cap, taper limit, season month) | `js/scoringv2.js` — `scoringWords`, `todayLine`; `js/ui/scoringsheet.js` | `test/scoringv2.test.mjs`, `e2e/scoring.spec.mjs` |
-| On the new screens the page draws the day the way the dial does: a bar slice and a dot in each habit's own colour, in the dial's order, never the four category colours; the whole answer (claim, split, every category) is on the first screen | `js/scoringv2.js` — `barParts`, `legendRows`; `js/ui/scoringsheet.js`; `css/app.css` — `.v2-scoring-*` | `test/scoringv2.test.mjs`, `e2e/scoring.spec.mjs` |
+| The page draws the day the way the dial does: a bar slice and a dot in each habit's own colour, in the dial's order, never the four category colours; the whole answer (claim, split, every category) is on the first screen | `js/scoringv2.js` — `barParts`, `legendRows`; `js/ui/scoringsheet.js`; `css/app.css` — `.v2-scoring-*` | `test/scoringv2.test.mjs`, `e2e/scoring.spec.mjs` |
 
 ## The seam between the two halves
 

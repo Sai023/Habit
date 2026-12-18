@@ -42,11 +42,11 @@ const unitFor = (habit) => SCALE[habit.metric]?.unit
         [METRIC.ACTIVE_CALORIES]: "kcal", [METRIC.SCREEN_MINUTES]: "minutes",
         [METRIC.APP_OPENS]: "opens" }[habit.metric] || "");
 
-export function openGoalsSheet(host, { state, me, firstRun = false, focus = null, onEditHabit = null, onDone, v2 = false }) {
+export function openGoalsSheet(host, { state, me, firstRun = false, focus = null, onEditHabit = null, onDone }) {
   let saved = false;
-  // The v2 frame (never on the first run, which is onboarding's own screen): the same rows and the
-  // same rules, under the layered header, with "Edit the shared habit" kept a quiet link below.
-  const layered = v2 && !firstRun;
+  // The layered frame (never on the first run, which is onboarding's own screen): the rows and rules
+  // under the layered header, with "Edit the shared habit" kept a quiet link below.
+  const layered = !firstRun;
   // onDone fires once however this went away — saved or dismissed — so the caller can refresh on
   // the way out without having to work out which happened.
   const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: layered ? "v2" : null });
@@ -120,43 +120,22 @@ export function openGoalsSheet(host, { state, me, firstRun = false, focus = null
     );
   }
 
+  /** The first run is onboarding's own screen, drawn plain; every other visit is paintV2's layered frame. */
   function paint() {
     if (layered) return paintV2();
     sheet.paint(
       el("div.form",
-        el("h1", firstRun ? "What are you in for?"
-          : focused ? (focused.name || "Your goal") : "Your goals"),
-        el("p.lede", firstRun
-          ? "Your friends are tracking these. Pick the ones you're doing and set your own goals."
-          : focused
-            ? "Yours alone — opt in or out, and set your own number. It changes nothing for anyone else."
-            : "Your own goals. Everyone's are separate — the group only agrees on what's tracked."),
+        el("h1", "What are you in for?"),
+        el("p.lede", "Your friends are tracking these. Pick the ones you're doing and set your own goals."),
 
         el("div.starters", rows.map(row)),
 
         el("p.note-inline",
           "You're measured against your own number, so nobody is competing with anyone else's fitness."),
-        // Said before they save, not after. A change that silently did nothing until tomorrow
-        // would read as a bug the first time somebody checked, and a change that silently applied
-        // to yesterday is the thing this rule exists to stop.
-        firstRun ? null : el("p.note-inline",
-          "Changes start counting tomorrow \u2014 from Monday for a weekly goal, from the 1st for a "
-          + "monthly one. Until then the card shows both numbers. Today is judged on what you'd "
-          + "already set, which is also why nobody can rescue a bad week from this screen."),
 
         error ? el("p.err", error) : null,
         el("button.tap", { onclick: submit, disabled: busy },
-          busy ? "Saving…" : firstRun ? "Start tracking" : focused ? "Save" : "Save my goals"),
-
-        // The group-affecting way in, demoted to a quiet link and clearly labelled — editing the
-        // shared habit (its name, target, cadence, taper) changes the habit for everyone. It used to
-        // be the FIRST thing a tap landed on; now it is behind your own goal, where it belongs.
-        focused && onEditHabit
-          ? el("div.goal-shared",
-              el("button.link", { onclick: () => { sheet.close(); onEditHabit(focus); } },
-                "Edit the shared habit →"),
-              el("p.note-inline", "Changes its name, target or schedule for the whole group."))
-          : null,
+          busy ? "Saving…" : "Start tracking"),
       ),
     );
   }

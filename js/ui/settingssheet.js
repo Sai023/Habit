@@ -37,7 +37,7 @@ const shorten = (text, n = 30) => {
 /**
  * [data] is settingsModel's input: { state, me, today, caps, phone, pause }.
  * [actions]: goals(habitId|null), invite(), merge(from, into), travel(), seasons(), scoring(),
- * screens(), me(), phone(page), account().
+ * me(), phone(page), account().
  * Returns { update(data), close }.
  */
 export function openSettingsSheet(host, { data, actions, onClosed }) {
@@ -88,11 +88,10 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
     if (box) box.focus();
   }
 
-  /** What a tapped row does: a page in here, a switch of screens, or something the app opens. */
+  /** What a tapped row does: a page in here, or something the app opens. */
   function open(action) {
     switch (action.kind) {
       case "people": go(action.kind); return;
-      case "screens": sheet.close(); actions.screens(); return;
       case "me": sheet.close(); actions.me(); return;
       case "goal": actions.goals(action.habitId); return;
       case "goals": actions.goals(null); return;
@@ -185,7 +184,7 @@ export function openSettingsSheet(host, { data, actions, onClosed }) {
 
   async function sure(options) {
     const { confirmSheet } = await import("./confirmsheet.js");
-    return confirmSheet(document.body, { ...options, v2: true });
+    return confirmSheet(document.body, options);
   }
 
   /** The offer to fold one person's extra ids into the one that has logged the most. */

@@ -19,11 +19,10 @@
 //
 // ---- How it looks, and how long it is ----
 //
-// On the new screens the hundred is drawn the way the dial draws it: a segment for each of the reader's
-// habits, in the habit's own colour, in the dial's order, so the page that explains the dial looks like
-// the dial. (It was four category colours, which Today is not drawn in.) Under it, each category with its
-// usual share and the habits that share it. The current screens keep their category bar, which is what
-// their own dial is drawn in.
+// The hundred is drawn the way the dial draws it: a segment for each of the reader's habits, in the
+// habit's own colour, in the dial's order, so the page that explains the dial looks like the dial. (It
+// was four category colours, which Today is not drawn in.) Under it, each category with its usual share
+// and the habits that share it.
 //
 // Short, because the complaint was that there is too much to take in, and then it grew to 520 words. Rules
 // only, nothing about why; and nothing about grace tokens or taper beyond the one line that costs a bonus.
@@ -32,7 +31,7 @@ import { el } from "../dom.js";
 import { openSheet } from "./sheet.js";
 import { layerHeader } from "./layer.js";
 import {
-  dayScore, CATEGORY_WEIGHT, CATEGORY_LABEL, CATEGORY_ICON, CATEGORY_ORDER, BONUS_CAP,
+  dayScore, CATEGORY_WEIGHT, CATEGORY_LABEL, CATEGORY_ORDER, BONUS_CAP,
 } from "../score.js";
 import { TAPER_MISS_LIMIT } from "../habits.js";
 import { dayView } from "../dayview.js";
@@ -42,8 +41,8 @@ import { scoringWords, todayLine, legendRows, barParts, barLabel, seasonStartDay
 /** The most a day can earn beyond its hundred, in XP. */
 const BONUS_MAX = Math.round((BONUS_CAP - 1) * 100);
 
-export function openScoringSheet(host, { state, me, today, onDone, v2 = false }) {
-  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: v2 ? "v2" : null });
+export function openScoringSheet(host, { state, me, today, onDone }) {
+  const sheet = openSheet(host, { onClose: () => onDone && onDone(), variant: "v2" });
 
   const words = scoringWords({
     weights: CATEGORY_WEIGHT,
@@ -71,10 +70,10 @@ export function openScoringSheet(host, { state, me, today, onDone, v2 = false })
 
   const sections = (draw) => words.sections.map(draw);
 
-  sheet.paint(v2 ? newScreens() : currentScreens());
+  sheet.paint(screen());
 
-  /** The new screens: the dial's own slices, the habits under their categories, the numbers, the rules. */
-  function newScreens() {
+  /** The dial's own slices, the habits under their categories, the numbers, the rules. */
+  function screen() {
     const view = (() => {
       try { return dayView(state, me, today); } catch { return null; }
     })();
@@ -103,33 +102,6 @@ export function openScoringSheet(host, { state, me, today, onDone, v2 = false })
       sections((s) => [
         el("div.v2-sec-head", { role: "heading", "aria-level": "2" }, el("b", s.heading)),
         s.bullets ? el("ul.v2-rules", s.bullets.map((b) => el("li", b))) : el("p.v2-scoring-text", s.text),
-      ]),
-
-      el("button.tap", { onclick: () => sheet.close() }, words.button),
-    );
-  }
-
-  /** The current screens: the category bar their own dial is drawn in, and the same words. */
-  function currentScreens() {
-    return el("div.form.scoring",
-      el("div.sheet-head", el("span.sheet-title", words.title)),
-
-      el("h2.sec-title", words.claim),
-      el("p.scoring-line", words.note),
-      el("div.scoring-split", CATEGORY_ORDER.map((c) => el("i.scoring-seg.seg-" + c, {
-        style: "flex:" + CATEGORY_WEIGHT[c],
-        title: CATEGORY_LABEL[c] + " " + CATEGORY_WEIGHT[c],
-      }))),
-      el("div.scoring-keys", CATEGORY_ORDER.map((c) => el("span.scoring-key",
-        el("i.scoring-dot.seg-" + c),
-        CATEGORY_ICON[c] + " " + CATEGORY_LABEL[c],
-        el("b", " " + CATEGORY_WEIGHT[c]),
-      ))),
-      line ? el("p.scoring-now", el("b", line.slice(0, line.indexOf(": ") + 2)), line.slice(line.indexOf(": ") + 2)) : null,
-
-      sections((s) => [
-        el("h2.sec-title", s.heading),
-        ...(s.bullets ? s.bullets : [s.text]).map((text) => el("p.scoring-line", text)),
       ]),
 
       el("button.tap", { onclick: () => sheet.close() }, words.button),

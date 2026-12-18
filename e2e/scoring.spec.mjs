@@ -6,7 +6,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const DEMO = "/?demo=1&v2=1";
+const DEMO = "/?demo=1";
 
 // What a person will read in a minute and a half or less, at 200 words a minute, with room for the
 // reader's own habits in the legend. The page was 520. A rule added later has to make room by being short.
@@ -91,7 +91,7 @@ test("a group tracking one thing is told, in its own numbers, that the rest of t
       E(S.ev.member("me", "Sam")),
       E(S.ev.habit("steps", { name: "Steps", tz: "Africa/Johannesburg", scored: true, period: S.PERIOD.DAY, target: 10000, direction: S.AT_LEAST, metric: S.METRIC.STEPS })),
     ]);
-    openScoringSheet(document.body, { state, me: "me", today: "2026-12-01", onDone() {}, v2: true });
+    openScoringSheet(document.body, { state, me: "me", today: "2026-12-01", onDone() {} });
   });
   await expect(page.locator(".sheet-layer .scoring").last()).toBeVisible();
   const text = await pageText(page);

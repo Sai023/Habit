@@ -32,8 +32,8 @@ const LENGTHS = [
   { days: 14, label: "Two weeks" },
 ];
 
-export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) {
-  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: v2 ? "v2" : null });
+export function openTravelSheet(host, { state, me, today, onDone }) {
+  const sheet = openSheet(host, { onClose: () => onDone({ saved }), variant: "v2" });
   let saved = false;
   let busy = false;
   let error = "";
@@ -74,7 +74,6 @@ export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) 
         : "Nothing was exempt yet, so nothing changes. You can book it again any time.",
       confirmLabel: running ? "I'm back" : "Cancel it",
       cancelLabel: running ? "Still away" : "Keep it",
-      v2,
     });
     if (!ok) return;
     busy = true; paint();
@@ -90,97 +89,11 @@ export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) 
     }
   }
 
-  function bookedView(period) {
-    const running = daysBetween(period.from, today) >= 0;
-    const left = daysBetween(today, period.to) + 1;
-    return el("div.form",
-      el("div.sheet-head", el("span.sheet-title", running ? "You're away" : "Travel booked")),
-      el("div.travel-dates",
-        el("span", fmt.dayLabel(period.from)),
-        el("span.season-arrow", "→"),
-        el("span", fmt.dayLabel(period.to)),
-      ),
-      el("p.sheet-now", running
-        ? (left === 1 ? "Back tomorrow." : left + " days left, including today.")
-          + " Nothing counts against you and every streak is held where it was."
-        : "Starts " + fmt.dayLabel(period.from) + ". Until then everything is scored as usual."),
-      el("p.note-inline",
-        "Reminders are off for these days and come back on their own the morning after."),
-      error ? el("p.err", error) : null,
-      el("button.tap", { onclick: () => end(period), disabled: busy },
-        running ? "I'm back early" : "Cancel this trip"),
-    );
-  }
-
-  function form_() {
-    fix();
-    const n = nights();
-    return el("div.form",
-      el("div.sheet-head", el("span.sheet-title", "Travel mode")),
-      el("p.sheet-now",
-        "Days you are away are left out of the score rather than counted against you, and your "
-        + "streaks are held where they are — you come back to the run you left with."),
-
-      el("h2.sec-title", "From"),
-      el("label.inline-field",
-        el("input", {
-          type: "date", value: form.from, min: today,
-          oninput: (e) => {
-            if (!e.target.value) return;
-            form.from = e.target.value;
-            // Dragging the start past the end takes the end with it, rather than erroring at
-            // somebody for a range they are halfway through typing.
-            if (daysBetween(form.from, form.to) < 0) form.to = form.from;
-            paint();
-          },
-        }),
-        el("span", daysBetween(today, form.from) === 0 ? "today" : fmt.dayLabel(form.from)),
-      ),
-      // Said once, plainly, rather than left for somebody to discover when the picker refuses.
-      el("p.note-inline",
-        "Today at the earliest. A day that has already happened cannot be excused — that would "
-        + "make travel a way to delete a bad week rather than to take one off."),
-
-      el("h2.sec-title", "Until"),
-      el("label.inline-field",
-        el("input", {
-          type: "date", value: form.to, min: form.from,
-          oninput: (e) => {
-            if (!e.target.value) return;
-            form.to = e.target.value;
-            paint();
-          },
-        }),
-        el("span", n === 1 ? "1 day" : n + " days"),
-      ),
-      el("div.chips.chips-tight", LENGTHS.map((l) => el("button.chip", {
-        onclick: () => { form.to = addDays(form.from, l.days - 1); paint(); },
-      }, l.label))),
-
-      el("h2.sec-title", "While you're away"),
-      el("ul.travel-list",
-        el("li", "Daily habits are paused — not counted against you, and not counted for you."),
-        // Said here rather than discovered on the board. A trip that covers three days of a week
-        // does not excuse the week: "three workouts a week" with one day abroad is still three
-        // workouts a week, and the engine is right to keep asking. Promising otherwise would be
-        // the more comfortable line and the one that loses somebody a week.
-        el("li", "A weekly or monthly goal only pauses if the whole week or month is covered — "
-          + "otherwise it is still winnable, so it still counts."),
-        el("li", "Every paused streak is held where it is."),
-        el("li", "Reminders are off, and come back on the morning after you return."),
-      ),
-
-      error ? el("p.err", error) : null,
-      el("button.tap", { onclick: start, disabled: busy },
-        busy ? "Saving…" : "Book " + (n === 1 ? "1 day" : n + " days") + " off"),
-    );
-  }
-
   /**
-   * v2 (the Travel mode layer): lengths first, because nobody counts days on a calendar; the dates
-   * as one line; what pauses in three short lines; one button that says how long.
+   * Lengths first, because nobody counts days on a calendar; the dates as one line; what pauses in
+   * three short lines; one button that says how long.
    */
-  function v2Form() {
+  function formView() {
     fix();
     const n = nights();
     return el("div.form.tr-v2",
@@ -219,7 +132,7 @@ export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) 
     );
   }
 
-  function v2Booked(period) {
+  function bookedView(period) {
     const running = daysBetween(period.from, today) >= 0;
     const left = daysBetween(today, period.to) + 1;
     return el("div.form.tr-v2",
@@ -235,8 +148,7 @@ export function openTravelSheet(host, { state, me, today, onDone, v2 = false }) 
   }
 
   function paint() {
-    if (v2) sheet.paint(booked ? v2Booked(booked) : v2Form());
-    else sheet.paint(booked ? bookedView(booked) : form_());
+    sheet.paint(booked ? bookedView(booked) : formView());
   }
 
   paint();
